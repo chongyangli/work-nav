@@ -111,7 +111,7 @@
     </div>
     <div class="modal-tip" id="siteImportTip">
       <svg class="ico" viewBox="0 0 24 24"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H9l2 2h7a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 19H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M9 13.5h6M12 10.5v6"/></svg>
-      <span class="modal-tip-text">要一次添加多个站点？<button class="link-btn" id="btnImportFromBookmark" type="button">从浏览器书签导入</button>；只补一条？<button class="link-btn" id="btnPickFromBookmark" type="button">从收藏夹挑一个</button>，会填入本表单并归到当前选中的分类，不新建分类。</span>
+      <span class="modal-tip-text">要一次添加多个站点？<button class="link-btn" id="btnImportFromBookmark" type="button" title="支持书签 HTML 和 Chrome / Edge 的 Bookmarks 收藏夹文件">从浏览器书签导入</button>；只补一条？<button class="link-btn" id="btnPickFromBookmark" type="button" title="支持书签 HTML 和 Chrome / Edge 的 Bookmarks 收藏夹文件">从收藏夹挑一个</button>，会填入本表单并归到当前选中的分类，不新建分类。</span>
     </div>
     <div class="modal-body">
       <form class="form" id="siteForm" novalidate>
@@ -193,7 +193,8 @@
 </div>
 
 <!-- ===== 从收藏夹挑单个站点 ===== -->
-<input accept=".html,.htm,text/html" hidden id="bmFileInput" type="file">
+<!-- 不加 accept 过滤：Chrome / Edge 正在用的 Bookmarks 收藏夹文件没有扩展名，加了过滤会看不到 -->
+<input hidden id="bmFileInput" type="file">
 <div class="modal" hidden id="bmPickModal">
   <div class="modal-mask" data-close></div>
   <div class="modal-panel modal-narrow">
@@ -211,10 +212,20 @@
       <div class="bm-list" id="bmList"></div>
       <p class="bm-hint" id="bmHint"></p>
       <p class="note-err" hidden id="bmErr"></p>
+      <details class="bm-help">
+        <summary>选不到当前的收藏夹文件？</summary>
+        <p>支持两类文件：浏览器导出的<strong>书签 HTML</strong>，或 Chrome / Edge 正在使用的收藏夹文件 <code>Bookmarks</code>（JSON，没有扩展名）。</p>
+        <ul>
+          <li>Chrome：<code>%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks</code></li>
+          <li>Edge：<code>%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Bookmarks</code></li>
+        </ul>
+        <p>在选文件窗口的地址栏（或文件名框，按 Ctrl+L）粘贴上面的路径并回车即可定位；用了多用户配置时，文件可能在 <code>Profile 1</code> 等子目录下。旧的 .html 导出文件也能读，但内容只到导出那一刻。</p>
+      </details>
     </div>
     <div class="modal-foot">
       <span class="foot-note" id="bmFootNote">只会填入表单，不会新建分类</span>
       <div class="foot-right">
+        <button class="btn btn-outline" id="btnBmReselect" type="button">重新选择文件</button>
         <button class="btn btn-outline" data-close>取消</button>
       </div>
     </div>
@@ -243,9 +254,9 @@
       <section class="step-pane" data-pane="1">
         <div class="dropzone" id="dropzone">
           <svg class="ico drop-ico" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-          <p class="drop-title">把书签 HTML 文件拖到这里，或点击选择</p>
-          <p class="drop-sub">支持 Chrome / Edge / Firefox / 360 导出的书签文件</p>
-          <input accept=".html,.htm,text/html" hidden id="fileInput" type="file">
+          <p class="drop-title">把书签文件拖到这里，或点击选择</p>
+          <p class="drop-sub">支持浏览器导出的书签 HTML，以及 Chrome / Edge 的 Bookmarks 收藏夹文件（JSON）</p>
+          <input hidden id="fileInput" type="file">
         </div>
         <p class="note-sub">已安装「书签助手」浏览器扩展？点浏览器工具栏的扩展图标，可直接读取当前收藏夹并发送到本页，无需导出文件。<a href="https://github.com/chongyangli/work-nav/tree/main/extension" target="_blank" rel="noopener" style="color: var(--accent)">查看安装方法</a></p>
         <details class="howto">
@@ -256,6 +267,7 @@
             <tr><td>Firefox</td><td>书签库（Ctrl+Shift+O）→ 导入和备份 → 导出书签到 HTML</td></tr>
             <tr><td>360 浏览器</td><td>收藏夹 → 管理收藏夹 → 导出</td></tr>
           </table>
+          <p class="note-sub">不想导出也可以直接选浏览器当前的收藏夹文件 <code>Bookmarks</code>（JSON，无扩展名）：Chrome 在 <code>%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks</code>，Edge 在 <code>%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Bookmarks</code>；在选文件窗口地址栏粘贴路径并回车即可定位（多用户配置时可能在 <code>Profile 1</code> 等子目录）。</p>
           <p class="note-warn">注：Safari 导出的为 plist 格式，暂不支持。</p>
         </details>
         <p class="note-err" hidden id="importErr"></p>
@@ -504,12 +516,20 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span class="switch-label">在顶栏显示时间</span>
           </label>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title">站点图标</div>
           <label class="switch">
-            <input id="allowFaviconFetch" type="checkbox">
+            <input checked id="allowFaviconFetch" type="checkbox">
             <span class="switch-track"><span class="switch-thumb"></span></span>
-            <span class="switch-label">联网抓取站点图标（会向第三方域名发起请求）</span>
+            <span class="switch-label">自动获取站点图标（站点 favicon + 公共图标服务）</span>
           </label>
-          <p class="note-sub">关闭时仅使用本地图标或首字母色块，保证全程离线、不外发任何数据。</p>
+          <p class="note-sub">默认开启：先请求站点自己的 /favicon.ico 与 /apple-touch-icon.png，取不到时再请求公共图标服务（favicon.cccyun.cc，失败时回退 DuckDuckGo / Google）；结果按域名缓存在本机，有效 30 天。关闭后不再联网，只显示自定义图标、书签自带图标或首字母色块。内网 / 本机地址不会发往公共图标服务。</p>
+          <div class="icon-actions">
+            <button class="btn btn-outline btn-sm" id="btnFetchIcons" type="button">获取缺失图标</button>
+            <button class="btn btn-outline btn-sm" id="btnClearIconCache" type="button">清除图标缓存</button>
+            <span class="note-sub" id="iconFetchStatus"></span>
+          </div>
         </div>
         <div class="setting-group">
           <div class="setting-title">站内搜不到时，跳转搜索引擎</div>
@@ -656,6 +676,7 @@
 <script defer src="assets/js/pinyin.js"></script>
 <script defer src="assets/js/background.js"></script>
 <script defer src="assets/js/bookmark.js"></script>
+<script defer src="assets/js/icons.js"></script>
 <script defer src="assets/js/render.js"></script>
 <script defer src="assets/js/app.js"></script>
 </body>

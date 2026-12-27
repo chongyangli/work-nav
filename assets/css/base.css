@@ -26,6 +26,11 @@
   --accent-soft: rgba(76, 110, 245, 0.12);
   --accent-text: #ffffff;
 
+  /* 分类标题后的「添加站点」按钮：底色不透明、文字用加深的强调色，避免被背景图冲淡 */
+  --add-chip-bg: rgba(255, 255, 255, 0.92);
+  --add-chip-border: rgba(47, 75, 208, 0.32);
+  --add-chip-text: #2f4bd0;
+
   --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.1);
   --success: #30a46c;
@@ -87,6 +92,10 @@
   --accent: #6e8cff;
   --accent-soft: rgba(110, 140, 255, 0.16);
   --accent-text: #ffffff;
+
+  --add-chip-bg: rgba(16, 22, 42, 0.86);
+  --add-chip-border: rgba(160, 180, 255, 0.42);
+  --add-chip-text: #c3d0ff;
 
   --danger: #ff6b6f;
   --danger-soft: rgba(255, 107, 111, 0.14);

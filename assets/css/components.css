@@ -592,6 +592,25 @@ input[type="range"]::-moz-range-thumb {
 .bm-empty { padding: 40px 8px; text-align: center; font-size: 12.5px; color: var(--text-3); }
 .bm-hint { margin-top: 8px; font-size: 11.5px; color: var(--text-3); min-height: 0; }
 .bm-hint:empty { display: none; }
+.bm-list:empty { display: none; }
+
+/* 选不到收藏夹文件时的路径说明 */
+.bm-help { margin-top: 10px; font-size: 12px; color: var(--text-2); }
+.bm-help summary { cursor: pointer; color: var(--accent); font-weight: 550; padding: 4px 0; }
+.bm-help p { margin: 6px 0; line-height: 1.6; }
+.bm-help ul { margin: 4px 0 6px 18px; padding: 0; }
+.bm-help li { margin: 4px 0; line-height: 1.5; }
+.bm-help code,
+.howto code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 11px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  border-radius: 5px;
+  padding: 1px 5px;
+  word-break: break-all;
+}
 
 @media (max-width: 560px) {
   .bm-host { display: none; }
@@ -725,6 +744,10 @@ input[type="range"]::-moz-range-thumb {
 .setting-group .switch { margin-bottom: 10px; }
 
 .setting-group.is-danger .setting-title { color: var(--danger); }
+
+.icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; }
+.icon-actions .btn-sm { height: 30px; }
+.icon-actions .note-sub { margin: 0; }
 
 /* 壁纸网格 */
 .wallpaper-grid {
@@ -1058,7 +1081,6 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 body.is-readonly #btnAddSite,
-body.is-readonly .cat-add,
 body.is-readonly #btnSelectMode,
 body.is-readonly #btnSettings,
 body.is-readonly #btnAddCategory,

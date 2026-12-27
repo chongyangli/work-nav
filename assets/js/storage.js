@@ -10,7 +10,7 @@
   const KEY_SNAPSHOT = 'worknav:snapshot';
   const KEY_META = 'worknav:meta';
 
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
 
   const DB_NAME = 'worknav';
   const DB_VERSION = 1;
@@ -102,7 +102,7 @@
     },
     behavior: {
       defaultOpenIn: 'new',
-      allowFaviconFetch: false,
+      allowFaviconFetch: true,
       showClock: true,
       searchEngine: 'baidu',
     },
@@ -136,8 +136,17 @@
      ============================================================ */
 
   const migrations = {
-    // 示例：1 → 2 的迁移（当前 schema 为 1，暂无实际迁移）
-    // 2: function (data) { ... return data; }
+    /**
+     * v1 → v2（v1.11）：图标自动获取改为默认开启。
+     * 老数据里的 allowFaviconFetch 是旧默认值 false，不迁移的话界面会一直是首字母；
+     * 用户仍可在 设置 → 行为 里手动关闭。
+     */
+    2: function (data) {
+      if (data && data.settings && data.settings.behavior) {
+        data.settings.behavior.allowFaviconFetch = true;
+      }
+      return data;
+    },
   };
 
   function migrate(data) {

@@ -199,7 +199,7 @@
     clearFieldErrors();
     $('#btnSaveAndNew').hidden = !!editingSiteId;
     $('#siteImportTip').hidden = !!editingSiteId;
-    updatePreview();
+    updatePreview({ auto: true });
     openModal('siteModal');
 
     setTimeout(() => $('#fName').focus(), 60);
@@ -212,9 +212,19 @@
     $('#fUrl').classList.remove('is-error');
   }
 
-  function updatePreview() {
+  let previewTimer = 0;
+  let previewFetchTimer = 0;
+
+  /**
+   * 刷新表单右侧的图标 / 卡片预览
+   * @param {{auto?:boolean}} [opts] auto=true 时才允许探测站点图标（平时只用自定义图标或缓存）
+   */
+  function updatePreview(opts) {
     const name = $('#fName').value.trim() || '站点名称';
-    const desc = $('#fDesc').value.trim() || U.getHost(U.normalizeUrl($('#fUrl').value).url) || '站点描述';
+    const rawUrl = $('#fUrl').value.trim();
+    const normalized = rawUrl ? U.normalizeUrl(rawUrl) : null;
+    const url = normalized && normalized.ok ? normalized.url : '';
+    const desc = $('#fDesc').value.trim() || (url ? U.getHost(url) : '') || '站点描述';
     const iconVal = $('#fIcon').value.trim();
 
     $('#previewName').textContent = name;
@@ -224,11 +234,24 @@
     box.textContent = '';
     box.style.background = 'transparent';
 
-    const fakeSite = { name: name, url: $('#fUrl').value || 'https://example.com', icon: iconVal };
-    const icon = global.Render.buildIcon(fakeSite);
+    const fakeSite = { name: name, url: url, icon: iconVal };
+    const icon = global.Render.buildIcon(fakeSite, undefined, {
+      auto: !!(opts && opts.auto),
+      cacheOnly: true,
+    });
     box.style.background = icon.style.background;
     while (icon.firstChild) box.appendChild(icon.firstChild);
     if (icon.textContent) box.textContent = icon.textContent;
+  }
+
+  /** 输入时防抖刷新预览；fetchIcon=true 时在停顿后尝试探测站点图标 */
+  function schedulePreview(fetchIcon) {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => updatePreview(), 150);
+    if (fetchIcon) {
+      clearTimeout(previewFetchTimer);
+      previewFetchTimer = setTimeout(() => updatePreview({ auto: true }), 750);
+    }
   }
 
   function readSiteForm() {
@@ -334,7 +357,7 @@
      从收藏夹挑单个站点：只填入表单，绝不新建分类
      ============================================================ */
 
-  const bmPick = { sites: [], hits: [], fileName: '' };
+  const bmPick = { sites: [], hits: [], fileName: '', format: '' };
   let bmPickTimer = 0;
   const BM_LIST_MAX = 400;
 
@@ -348,11 +371,26 @@
     input.click();
   }
 
+  /** 读取失败时把原因直接显示在面板里（比一闪而过的 toast 更容易看清怎么选文件） */
+  function showBmFileError(file, msg) {
+    bmPick.sites = [];
+    bmPick.hits = [];
+    bmPick.fileName = (file && file.name) || '';
+    bmPick.format = '';
+    $('#bmSearch').value = '';
+    $('#bmCount').textContent = '';
+    $('#bmList').textContent = '';
+    $('#bmHint').textContent = '已选择「' + (bmPick.fileName || '未命名文件') + '」，但没有读出书签';
+    $('#bmErr').textContent = msg;
+    $('#bmErr').hidden = false;
+    if ($('#bmPickModal').hidden) openModal('bmPickModal');
+  }
+
   async function handleBmFile(file) {
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
-      toast('文件过大（' + U.fileSize(file.size) + '），请确认是否选错了文件。', 'error');
+      showBmFileError(file, '文件过大（' + U.fileSize(file.size) + '），请确认是否选错了文件。');
       return;
     }
 
@@ -360,28 +398,35 @@
     try {
       text = await U.readFileAsText(file);
     } catch (e) {
-      toast('文件读取失败：' + (e.message || '未知错误'), 'error');
+      showBmFileError(file, '文件读取失败：' + (e.message || '未知错误'));
       return;
     }
 
     if (/<plist/i.test(text.slice(0, 2000))) {
-      toast('这看起来是 Safari 导出的 plist 格式，暂不支持。建议用 Chrome / Edge / Firefox 导入后再导出。', 'error');
+      showBmFileError(
+        file,
+        '这看起来是 Safari 导出的 plist 格式，暂不支持。建议用 Chrome / Edge / Firefox 导入后再导出，或直接选浏览器收藏夹目录下的 Bookmarks 文件。'
+      );
       return;
     }
 
     const res = global.Bookmark.parse(text);
     if (!res.ok) {
-      toast(res.message, 'error');
+      showBmFileError(file, res.message);
       return;
     }
 
     bmPick.sites = res.sites;
     bmPick.hits = [];
     bmPick.fileName = file.name;
+    bmPick.format = res.format || '';
     $('#bmSearch').value = '';
-    $('#bmHint').textContent = '已读取「' + file.name + '」，共 ' + res.sites.length + ' 条书签';
+    $('#bmErr').hidden = true;
+    $('#bmErr').textContent = '';
+    const kind = res.format === 'browser-json' ? '（Chrome / Edge 收藏夹文件）' : '（书签 HTML）';
+    $('#bmHint').textContent = '已读取「' + file.name + '」' + kind + '，共 ' + res.sites.length + ' 条书签';
     renderBmList('');
-    openModal('bmPickModal');
+    if ($('#bmPickModal').hidden) openModal('bmPickModal');
     setTimeout(() => $('#bmSearch').focus(), 80);
   }
 
@@ -452,9 +497,17 @@
 
     $('#fName').value = String(s.name || '').slice(0, 30);
     $('#fUrl').value = s.url || '';
-    if (s.icon) $('#fIcon').value = s.icon;
+    if (s.icon) {
+      // 书签文件自带的 base64 图标存进本机图标缓存，不塞进表单输入框
+      if (/^data:/i.test(s.icon)) {
+        const seeded = global.Icons && global.Icons.seedFromUrl(s.url, s.icon);
+        if (!seeded) $('#fIcon').value = s.icon;
+      } else {
+        $('#fIcon').value = s.icon;
+      }
+    }
     clearFieldErrors();
-    updatePreview();
+    updatePreview({ auto: true });
 
     // 分类只认已存在的分类，绝不新建；没匹配就保持当前选择不动
     const sel = $('#fCategory');
@@ -1056,18 +1109,23 @@
 
     const payload = {
       categories: Array.from(needCats.values()),
-      sites: picked.map((s) => ({
-        name: s.name,
-        url: s.url,
-        path: s.path || [],
-        categoryName: s.categoryName,
-        parentName: s.parentName,
-        icon: s.icon,
-        description: '',
-        tags: Array.isArray(s.tags) ? s.tags : [],
-        source: 'bookmark',
-        createdAt: s.addDate || Date.now(),
-      })),
+      sites: picked.map((s) => {
+        // 书签文件自带的 base64 图标写入本机图标缓存，不把长串塞进站点数据
+        let icon = s.icon || '';
+        if (/^data:/i.test(icon) && global.Icons && global.Icons.seedFromUrl(s.url, icon)) icon = '';
+        return {
+          name: s.name,
+          url: s.url,
+          path: s.path || [],
+          categoryName: s.categoryName,
+          parentName: s.parentName,
+          icon: icon,
+          description: '',
+          tags: Array.isArray(s.tags) ? s.tags : [],
+          source: 'bookmark',
+          createdAt: s.addDate || Date.now(),
+        };
+      }),
     };
 
     // 覆盖模式需要二次确认
@@ -1526,8 +1584,66 @@
       });
       global.Render.renderBoard();
       if (e.target.checked) {
-        toast('已开启联网抓取图标。这会让浏览器向站点域名发起请求。', 'warn', { duration: 5000 });
+        toast('已开启自动获取图标：会向站点域名和公共图标服务发起请求。', 'info', { duration: 4000 });
+      } else {
+        toast('已关闭自动获取图标：不再发起新的图标请求，仅显示自定义与书签自带图标。', 'info', { duration: 4000 });
       }
+      const status = $('#iconFetchStatus');
+      if (status && global.Icons) status.textContent = global.Icons.describeCache();
+    });
+
+    // 设置 → 行为：手动补齐缺失图标
+    bind('#btnFetchIcons', 'click', async () => {
+      const btn = $('#btnFetchIcons');
+      if (!btn || btn.disabled) return;
+      if (!global.Store.getSettings().behavior.allowFaviconFetch) {
+        toast('请先打开上方「自动获取站点图标」开关', 'warn');
+        return;
+      }
+      if (global.Store.isReadOnly && global.Store.isReadOnly()) {
+        toast('只读快照模式下不能修改数据', 'warn');
+        return;
+      }
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '获取中…';
+      const status = $('#iconFetchStatus');
+      let res = { total: 0, ok: 0 };
+      try {
+        res = await global.Icons.fetchMissing((p) => {
+          if (p.total && status) status.textContent = '正在获取 ' + p.done + ' / ' + p.total + '（成功 ' + p.ok + '）';
+        });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+      if (status) status.textContent = global.Icons.describeCache();
+      global.Render.renderBoard();
+      if (!res.total) {
+        toast('所有站点都已有图标，无需获取', 'info');
+      } else {
+        toast(
+          '图标获取完成：成功 ' + res.ok + ' / ' + res.total + ' 个域名' + (res.ok < res.total ? '，其余站点没有可用的 favicon' : ''),
+          res.ok ? 'success' : 'info',
+          { duration: 4500 }
+        );
+      }
+    });
+
+    // 设置 → 行为：清除本机图标缓存
+    bind('#btnClearIconCache', 'click', async () => {
+      if (!global.Icons) return;
+      const ok = await confirm(
+        '清除图标缓存',
+        '会清空本机已缓存的所有站点图标（包括从书签文件带入的内置图标）。重新打开或刷新后会按当前设置重新获取。',
+        '清除'
+      );
+      if (!ok) return;
+      global.Icons.clearCache();
+      const status = $('#iconFetchStatus');
+      if (status) status.textContent = global.Icons.describeCache();
+      global.Render.renderBoard();
+      toast('图标缓存已清除', 'success');
     });
 
     bind('#showDesc', 'change', (e) => {
@@ -2279,13 +2395,6 @@
 
     /* ---------- 侧栏 ---------- */
     bind('#catList', 'click', (e) => {
-      const addSite = e.target.closest('[data-addsite]');
-      if (addSite) {
-        $('#sidebar').classList.remove('is-open');
-        $('#sidebarMask').hidden = true;
-        openSiteModal(null);
-        return;
-      }
       const more = e.target.closest('[data-more]');
       if (more) {
         e.stopPropagation();
@@ -2427,6 +2536,13 @@
     // 从收藏夹挑单个站点：读文件 → 搜索列表 → 回填表单
     bind('#btnPickFromBookmark', 'click', pickFromBookmark);
 
+    // 面板里「重新选择文件」：不关闭面板，直接再弹一次文件选择
+    bind('#btnBmReselect', 'click', () => {
+      const input = $('#bmFileInput');
+      input.value = '';
+      input.click();
+    });
+
     bind('#bmFileInput', 'change', (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -2452,19 +2568,18 @@
     });
 
     ['#fName', '#fUrl', '#fDesc', '#fIcon'].forEach((sel) => {
-      $(sel).addEventListener('input', updatePreview);
+      $(sel).addEventListener('input', () => schedulePreview(sel === '#fUrl'));
     });
 
-    // 名称失焦时若为空，自动用域名填充
+    // 名称失焦时若为空，自动用域名填充；同时尝试拉取一次图标用于预览
     bind('#fUrl', 'blur', () => {
       const nameEl = $('#fName');
       if (!nameEl.value.trim()) {
         const n = U.normalizeUrl($('#fUrl').value);
-        if (n.ok) {
-          nameEl.value = U.getHost(n.url);
-          updatePreview();
-        }
+        if (n.ok) nameEl.value = U.getHost(n.url);
       }
+      clearTimeout(previewFetchTimer);
+      updatePreview({ auto: true });
     });
 
     /* ---------- 导入向导 ---------- */

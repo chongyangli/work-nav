@@ -20,11 +20,12 @@
   /** 分类层级上限：超过这一层的文件夹不再新建分类，站点挂到该层 */
   const MAX_DEPTH = 6;
 
-  /** 需要跳过、不作为分类的根节点名称 */
+  /** 需要跳过、不作为分类的根节点名称（与浏览器导出文件的根容器命名一致） */
   const ROOT_NAMES = [
     '收藏夹栏', '收藏夹', '书签栏', '书签菜单', '书签工具栏', '书签', '其他书签', '其它书签',
+    '其他收藏夹', '其它收藏夹', '移动设备书签', '移动收藏夹', '移动书签',
     'favorites bar', 'favorites', 'bookmarks bar', 'bookmarks toolbar', 'bookmarks menu',
-    'bookmarks', 'other bookmarks', 'mobile bookmarks', 'reading list',
+    'bookmarks', 'other bookmarks', 'other favorites', 'mobile bookmarks', 'mobile favorites', 'reading list',
   ];
 
   /** 路径分隔符：用不可见字符，避免和文件夹名里的普通字符冲突 */
@@ -53,16 +54,92 @@
     return (path || []).join(SEP);
   }
 
-  /**
-   * 解析书签 HTML
-   * @param {string} html 文件文本内容
-   * @returns {{ok:boolean, message?:string, categories:Array, sites:Array, stats:object}}
-   */
-  function parse(html) {
-    if (!html || !String(html).trim()) {
-      return { ok: false, message: '文件内容为空' };
+  /** 清理文本：去控制字符、折叠空白 */
+  function cleanText(t) {
+    return String(t || '')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /** 收尾：分类按完整路径去重、累计站点数，并生成统一的返回结构 */
+  function finalizeResult(catRecords, sites, skipped, maxDepth, format) {
+    if (!sites.length) {
+      return {
+        ok: false,
+        format: format,
+        message: skipped
+          ? '没有解析到可导入的书签：' + skipped + ' 条链接被跳过（重复、非 http(s) 或格式异常）。'
+          : format === 'browser-json'
+            ? '这个收藏夹里没有任何书签。先在浏览器里收藏几个站点再试。'
+            : '没有解析到任何有效书签。可能原因：文件是空书签，或导出的是 Safari 的 plist 格式（暂不支持）。',
+      };
     }
 
+    const catMap = new Map(); // pathKey -> category
+    const order = [];
+    catRecords.forEach((c) => {
+      const k = pathKey(c.path);
+      if (catMap.has(k)) return;
+      catMap.set(k, {
+        name: c.name,
+        icon: c.icon || '',
+        path: c.path,
+        depth: c.path.length,
+        count: 0, // 含所有子分类的站点数
+        direct: 0, // 只算直属站点
+        samples: [],
+      });
+      order.push(k);
+    });
+
+    sites.forEach((s) => {
+      const names = s.path.slice();
+      // 自底向上累加每一层的计数
+      for (let d = names.length; d > 0; d--) {
+        const k = pathKey(names.slice(0, d));
+        const c = catMap.get(k);
+        if (!c) continue;
+        c.count++;
+        if (d === names.length) {
+          c.direct++;
+          if (c.samples.length < 3) c.samples.push(s.name);
+        }
+      }
+    });
+
+    const categories = order.map((k) => catMap.get(k));
+    const topCategories = categories.filter((c) => c.depth === 1).length;
+
+    return {
+      ok: true,
+      format: format,
+      categories: categories,
+      sites: sites,
+      stats: {
+        sites: sites.length,
+        categories: categories.length,
+        topCategories: topCategories,
+        maxDepth: maxDepth,
+        skipped: skipped,
+      },
+    };
+  }
+
+  /** Chrome / Edge 收藏夹文件里 date_added 是 1601 纪元的微秒；个别工具给的是毫秒 */
+  function chromeDateToMs(raw) {
+    const n = Number(raw);
+    if (!isFinite(n) || n <= 0) return 0;
+    if (n > 1e14) return Math.max(0, Math.round(n / 1000) - 11644473600000);
+    if (n > 1e11) return Math.round(n);
+    return 0;
+  }
+
+  /**
+   * 解析书签 HTML（Netscape Bookmark File Format）
+   * @param {string} html 文件文本内容
+   */
+  function parseHtml(html) {
     const doc = new DOMParser().parseFromString(String(html), 'text/html');
 
     // 校验是不是书签文件
@@ -70,9 +147,16 @@
     if (!firstDl) {
       return {
         ok: false,
-        message: '没有在文件中找到书签结构，请确认导出的是「书签 HTML 文件」而不是浏览器主页或其它网页。',
+        message:
+          '没有在文件中找到书签结构。请选择浏览器导出的书签 HTML，或 Chrome / Edge 的 Bookmarks 收藏夹文件（JSON）；不要选浏览器主页或其它网页。',
       };
     }
+
+    // 浏览器导出文件在最外层包了根容器（收藏夹栏 / 书签栏 / 其他书签 …），
+    // 工具栏根通常带 PERSONAL_TOOLBAR_FOLDER="true"。只有这种文件才跳过顶层根容器；
+    // 自己导出的书签 HTML（Bookmark.toHtml）没有根容器包装，顶层分类恰好叫「书签栏」也不会被误吞。
+    // 注意：只跳过最外层的根容器，收藏夹栏里面用户自己建的「书签栏 / 收藏夹」子文件夹要保留。
+    const docHasRootMarker = !!doc.querySelector('h3[personal_toolbar_folder]');
 
     const catRecords = []; // { name, path:[names], icon }
     const sites = []; // { name, url, path:[names], categoryName, parentName, icon, tags, addDate }
@@ -87,8 +171,9 @@
     /**
      * @param {Element} dl 当前层的 <DL>
      * @param {Array<{name:string, icon:string}>} path 当前分类路径
+     * @param {boolean} topLevel 是否是文件最外层的 <DL>（只有这一层的根容器才跳过）
      */
-    function walk(dl, path) {
+    function walk(dl, path, topLevel) {
       if (!dl || !dl.children) return;
 
       // 收集本层的 DT（因为隐式闭合，DT 可能被重排，这里以 DL 的直接子元素为准）
@@ -106,24 +191,24 @@
 
           if (h3) {
             const name = cleanText(h3.textContent);
-            const nextPath = handleFolder(name, path, h3);
-            if (subDl) walk(subDl, nextPath);
+            const nextPath = handleFolder(name, path, h3, topLevel);
+            if (subDl) walk(subDl, nextPath, false);
           } else if (a) {
             pushSite(a, path);
           }
 
           // 有些导出文件把嵌套 DL 放在 DT 的同级，而不是内部
-          if (!h3 && !a && subDl) walk(subDl, path);
+          if (!h3 && !a && subDl) walk(subDl, path, false);
         } else if (tag === 'H3') {
           // 结构被完全打平的兜底
           const name = cleanText(node.textContent);
-          const nextPath = handleFolder(name, path, node);
+          const nextPath = handleFolder(name, path, node, topLevel);
           const nextDl = nextSiblingDl(node);
-          if (nextDl) walk(nextDl, nextPath);
+          if (nextDl) walk(nextDl, nextPath, false);
         } else if (tag === 'A') {
           pushSite(node, path);
         } else if (tag === 'DL') {
-          walk(node, path);
+          walk(node, path, false);
         } else if (tag === 'P') {
           // 空的 <p> 占位，忽略
           continue;
@@ -132,11 +217,14 @@
     }
 
     /** 处理一个文件夹节点，返回新的路径 */
-    function handleFolder(name, path, element) {
+    function handleFolder(name, path, element, topLevel) {
       if (!name) return path;
 
-      // 根容器：不作为分类，其子文件夹提升为一级
-      if (isRootName(name)) return path;
+      // 根容器：不作为分类，其子文件夹提升为一级。
+      // 工具栏根由属性识别；其余根容器只在文件确实带根容器标记、且位于最外层时才按名称跳过。
+      const toolbar = (element.getAttribute('personal_toolbar_folder') || '').trim().toLowerCase();
+      if (toolbar === 'true' || toolbar === '1') return path;
+      if (topLevel && docHasRootMarker && isRootName(name)) return path;
 
       // 达到层级上限：不再新建分类，站点挂到当前最深一层
       if (path.length >= MAX_DEPTH) return path;
@@ -190,7 +278,13 @@
       seenUrl.add(key);
 
       const addDate = Number(aEl.getAttribute('add_date') || aEl.getAttribute('ADD_DATE') || 0);
-      const icon = aEl.getAttribute('icon') || aEl.getAttribute('ICON') || '';
+      let icon = aEl.getAttribute('icon') || aEl.getAttribute('ICON') || '';
+      // Edge / Firefox 导出的 ICON 属性自带 base64 图标：保留下来，导入时存进本机图标缓存
+      if (/^data:/i.test(icon)) {
+        if (!/^data:image\//i.test(icon) || icon.length > 12000) icon = '';
+      } else if (icon.length > 2000) {
+        icon = '';
+      }
 
       const names = path.map((p) => p.name);
 
@@ -200,8 +294,7 @@
         path: names,
         categoryName: names.length ? names[names.length - 1] : '',
         parentName: names.length > 1 ? names[names.length - 2] : '',
-        // 内置 base64 图标体积较大，默认不保存；仅当很短时保留
-        icon: icon && icon.length < 20000 && !/^data:/i.test(icon) ? icon : '',
+        icon: icon,
         tags: parseTagsAttr(aEl),
         addDate: addDate ? addDate * 1000 : 0,
       });
@@ -230,76 +323,141 @@
       return ic.length <= 4 ? ic : '';
     }
 
-    function cleanText(t) {
-      return String(t || '')
-        .replace(/[\u0000-\u001f\u007f]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
     /* ---------- 执行 ---------- */
     try {
-      walk(firstDl, []);
+      walk(firstDl, [], true);
     } catch (e) {
       console.error('[worknav] 书签解析异常', e);
       return { ok: false, message: '解析出错：' + (e.message || '未知错误') };
     }
 
-    if (!sites.length) {
+    return finalizeResult(catRecords, sites, skipped, maxDepth, 'html');
+  }
+
+  /**
+   * 解析 Chrome / Edge 正在使用的收藏夹文件（Bookmarks，JSON，无扩展名）
+   * 结构：{ roots: { bookmark_bar: { children: [...] }, other: {...}, synced: {...} } }
+   * 节点：文件夹 { type:'folder', name, children: [] } / 书签 { type:'url', name, url }
+   * @param {object} data JSON.parse 后的对象
+   */
+  function parseBrowserJson(data) {
+    const roots = data && data.roots;
+    if (!roots || typeof roots !== 'object') {
       return {
         ok: false,
-        message: '没有解析到任何有效书签。可能原因：文件是空书签，或导出的是 Safari 的 plist 格式（暂不支持）。',
+        message:
+          '这个 JSON 不是 Chrome / Edge 的收藏夹文件（缺少 roots 结构）。请选择浏览器导出的书签 HTML，或 Bookmarks 收藏夹文件。',
       };
     }
 
-    /* ---------- 整理分类：按完整路径去重，并累计站点数 ---------- */
-    const catMap = new Map(); // pathKey -> category
-    const order = [];
-    catRecords.forEach((c) => {
-      const k = pathKey(c.path);
-      if (catMap.has(k)) return;
-      catMap.set(k, {
-        name: c.name,
-        icon: c.icon,
-        path: c.path,
-        depth: c.path.length,
-        count: 0, // 含所有子分类的站点数
-        direct: 0, // 只算直属站点
-        samples: [],
-      });
-      order.push(k);
-    });
+    const catRecords = [];
+    const sites = [];
+    const seenUrl = new Set();
+    let skipped = 0;
+    let maxDepth = 0;
 
-    sites.forEach((s) => {
-      const names = s.path.slice();
-      // 自底向上累加每一层的计数
-      for (let d = names.length; d > 0; d--) {
-        const k = pathKey(names.slice(0, d));
-        const c = catMap.get(k);
-        if (!c) continue;
-        c.count++;
-        if (d === names.length) {
-          c.direct++;
-          if (c.samples.length < 3) c.samples.push(s.name);
-        }
+    function pushSite(node, path) {
+      const rawUrl = node.url || '';
+      const name = cleanText(node.name || node.title) || rawUrl;
+      if (isSkippable(rawUrl, name)) {
+        skipped++;
+        return;
       }
+      const n = U.normalizeUrl(rawUrl);
+      if (!n.ok) {
+        skipped++;
+        return;
+      }
+      const key = U.urlKey(n.url);
+      if (seenUrl.has(key)) {
+        skipped++;
+        return;
+      }
+      seenUrl.add(key);
+
+      const names = path.map((p) => p.name);
+      const dateRaw = node.date_added != null ? node.date_added : node.dateAdded;
+      sites.push({
+        name: name.slice(0, 60),
+        url: n.url,
+        path: names,
+        categoryName: names.length ? names[names.length - 1] : '',
+        parentName: names.length > 1 ? names[names.length - 2] : '',
+        icon: '',
+        tags: [],
+        addDate: chromeDateToMs(dateRaw),
+      });
+    }
+
+    function walkNode(node, path) {
+      if (!node || typeof node !== 'object') return;
+      // 书签节点：有 url 就是链接
+      if (typeof node.url === 'string' && node.url) {
+        pushSite(node, path);
+        return;
+      }
+      const children = Array.isArray(node.children) ? node.children : null;
+      if (!children && node.type !== 'folder') return;
+
+      let nextPath = path;
+      const name = cleanText(node.name || node.title);
+      if (name && path.length < MAX_DEPTH && !(path.length && path[path.length - 1].name === name)) {
+        catRecords.push({
+          name: name,
+          icon: '',
+          path: path.map((p) => p.name).concat([name]),
+        });
+        nextPath = path.concat([{ name: name }]);
+        if (nextPath.length > maxDepth) maxDepth = nextPath.length;
+      }
+      (children || []).forEach((child) => walkNode(child, nextPath));
+    }
+
+    // 根容器本身不计入层级：bookmark_bar（收藏夹栏）/ other（其他收藏夹）/ synced（移动收藏夹）
+    const preferred = ['bookmark_bar', 'other', 'synced', 'mobile'];
+    const keys = Object.keys(roots);
+    const ordered = preferred.filter((k) => keys.indexOf(k) >= 0).concat(keys.filter((k) => preferred.indexOf(k) < 0));
+    ordered.forEach((k) => {
+      const root = roots[k];
+      if (!root || typeof root !== 'object') return;
+      const children = Array.isArray(root.children) ? root.children : [];
+      children.forEach((child) => walkNode(child, []));
     });
 
-    const categories = order.map((k) => catMap.get(k));
-    const topCategories = categories.filter((c) => c.depth === 1).length;
+    return finalizeResult(catRecords, sites, skipped, maxDepth, 'browser-json');
+  }
 
-    return {
-      ok: true,
-      categories: categories,
-      sites: sites,
-      stats: {
-        sites: sites.length,
-        categories: categories.length,
-        topCategories: topCategories,
-        maxDepth: maxDepth,
-        skipped: skipped,
-      },
-    };
+  /**
+   * 解析书签文件：自动识别 Netscape 书签 HTML 与 Chrome / Edge 的 Bookmarks（JSON）
+   * @param {string} text 文件文本内容
+   * @returns {{ok:boolean, format?:string, message?:string, categories:Array, sites:Array, stats:object}}
+   */
+  function parse(text) {
+    const raw = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+    const body = raw.trim();
+    if (!body) {
+      return { ok: false, message: '文件内容为空' };
+    }
+
+    // Chrome / Edge 的 Bookmarks 文件（以及其它 JSON 书签导出）以 { 开头
+    if (body.charAt(0) === '{' || body.charAt(0) === '[') {
+      let data = null;
+      try {
+        data = JSON.parse(body);
+      } catch (e) {
+        return { ok: false, message: 'JSON 解析失败，文件可能已损坏：' + (e.message || '未知错误') };
+      }
+      if (data && !Array.isArray(data) && data.roots && typeof data.roots === 'object') {
+        return parseBrowserJson(data);
+      }
+      return {
+        ok: false,
+        message:
+          '这个 JSON 不是 Chrome / Edge 的收藏夹文件（缺少 roots 收藏夹结构）。请改选书签 HTML，或浏览器收藏夹目录下的 Bookmarks 文件。',
+      };
+    }
+
+    return parseHtml(raw);
   }
 
   /**
@@ -424,6 +582,7 @@
     MAX_DEPTH,
     SEP,
     parse,
+    parseBrowserJson,
     toHtml,
     filterSelection,
     isRootName,

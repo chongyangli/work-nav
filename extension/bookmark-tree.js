@@ -160,8 +160,9 @@
         const name = cleanText(child.title);
         let nextPath = path;
 
-        // rootLevel：跳过根容器本身，其子文件夹作为一级分类
-        if (!rootLevel && name && !isRootName(name) && path.length < MAX_DEPTH) {
+        // rootLevel：只跳过真正的根容器（收藏夹栏 / 其他收藏夹 / 移动收藏夹），
+        // 根容器里面用户自建的「书签栏 / 收藏夹」子文件夹必须保留（与 v1.10 的 HTML 解析一致）
+        if (!rootLevel && name && path.length < MAX_DEPTH) {
           // 父子同名合并成一层（与 HTML 解析保持一致）
           if (!(path.length && path[path.length - 1].name === name)) {
             catRecords.push({ name: name, path: path.map((p) => p.name).concat([name]) });

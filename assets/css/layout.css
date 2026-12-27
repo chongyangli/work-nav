@@ -210,12 +210,6 @@
 .cat-item .cat-more.is-always { opacity: 0.4; }
 .cat-item:hover .cat-more.is-always { opacity: 0.85; }
 
-/* 列表末尾的「添加站点」入口：与分类行同款，随列表一起滚动 */
-.cat-add { font-weight: 600; }
-.cat-add .cat-ico { color: var(--accent); font-weight: 700; }
-.cat-add:hover { color: var(--accent); }
-.cat-add:hover .cat-ico { color: var(--accent); }
-
 /* 多级分类缩进：--depth 由 JS 按实际层级写入（1 = 二级，最多 3） */
 .cat-item.is-sub { padding-left: calc(26px + var(--depth, 0) * 14px); font-size: 13px; }
 /* 层级参考线：让三层以上也能一眼看出归属 */
@@ -318,19 +312,29 @@
   min-width: 20px;
 }
 
+/* 分类标题后紧跟的「＋ 添加站点」按钮：常驻显示，实底 + 加深的强调色文字 */
 .section-add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: none;
   font-size: 12px;
-  color: var(--text-3);
-  padding: 4px 9px;
-  border-radius: var(--r-sm);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--add-chip-text);
+  background: var(--add-chip-bg);
+  border: 1px solid var(--add-chip-border);
+  padding: 4px 10px;
+  border-radius: 99px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
   transition: var(--trans);
-  opacity: 0;
 }
-.section:hover .section-add { opacity: 1; }
-.section-add:hover { background: var(--accent-soft); color: var(--accent); }
+.section-add:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px var(--accent-soft);
+}
 
 /* ---------- 卡片网格 ---------- */
 .card-grid {

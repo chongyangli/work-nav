@@ -40,6 +40,11 @@
   --accent-soft: rgba(76, 110, 245, 0.12);
   --accent-text: #ffffff;
 
+  /* 分类标题后的「添加站点」按钮：底色不透明、文字用加深的强调色，避免被背景图冲淡 */
+  --add-chip-bg: rgba(255, 255, 255, 0.92);
+  --add-chip-border: rgba(47, 75, 208, 0.32);
+  --add-chip-text: #2f4bd0;
+
   --danger: #e5484d;
   --danger-soft: rgba(229, 72, 77, 0.1);
   --success: #30a46c;
@@ -101,6 +106,10 @@
   --accent: #6e8cff;
   --accent-soft: rgba(110, 140, 255, 0.16);
   --accent-text: #ffffff;
+
+  --add-chip-bg: rgba(16, 22, 42, 0.86);
+  --add-chip-border: rgba(160, 180, 255, 0.42);
+  --add-chip-text: #c3d0ff;
 
   --danger: #ff6b6f;
   --danger-soft: rgba(255, 107, 111, 0.14);
@@ -404,12 +413,6 @@ button { cursor: pointer; border: none; background: none; }
 .cat-item .cat-more.is-always { opacity: 0.4; }
 .cat-item:hover .cat-more.is-always { opacity: 0.85; }
 
-/* 列表末尾的「添加站点」入口：与分类行同款，随列表一起滚动 */
-.cat-add { font-weight: 600; }
-.cat-add .cat-ico { color: var(--accent); font-weight: 700; }
-.cat-add:hover { color: var(--accent); }
-.cat-add:hover .cat-ico { color: var(--accent); }
-
 /* 多级分类缩进：--depth 由 JS 按实际层级写入（1 = 二级，最多 3） */
 .cat-item.is-sub { padding-left: calc(26px + var(--depth, 0) * 14px); font-size: 13px; }
 /* 层级参考线：让三层以上也能一眼看出归属 */
@@ -512,19 +515,29 @@ button { cursor: pointer; border: none; background: none; }
   min-width: 20px;
 }
 
+/* 分类标题后紧跟的「＋ 添加站点」按钮：常驻显示，实底 + 加深的强调色文字 */
 .section-add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex: none;
   font-size: 12px;
-  color: var(--text-3);
-  padding: 4px 9px;
-  border-radius: var(--r-sm);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--add-chip-text);
+  background: var(--add-chip-bg);
+  border: 1px solid var(--add-chip-border);
+  padding: 4px 10px;
+  border-radius: 99px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
   transition: var(--trans);
-  opacity: 0;
 }
-.section:hover .section-add { opacity: 1; }
-.section-add:hover { background: var(--accent-soft); color: var(--accent); }
+.section-add:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px var(--accent-soft);
+}
 
 /* ---------- 卡片网格 ---------- */
 .card-grid {
@@ -1345,6 +1358,25 @@ input[type="range"]::-moz-range-thumb {
 .bm-empty { padding: 40px 8px; text-align: center; font-size: 12.5px; color: var(--text-3); }
 .bm-hint { margin-top: 8px; font-size: 11.5px; color: var(--text-3); min-height: 0; }
 .bm-hint:empty { display: none; }
+.bm-list:empty { display: none; }
+
+/* 选不到收藏夹文件时的路径说明 */
+.bm-help { margin-top: 10px; font-size: 12px; color: var(--text-2); }
+.bm-help summary { cursor: pointer; color: var(--accent); font-weight: 550; padding: 4px 0; }
+.bm-help p { margin: 6px 0; line-height: 1.6; }
+.bm-help ul { margin: 4px 0 6px 18px; padding: 0; }
+.bm-help li { margin: 4px 0; line-height: 1.5; }
+.bm-help code,
+.howto code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 11px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  border-radius: 5px;
+  padding: 1px 5px;
+  word-break: break-all;
+}
 
 @media (max-width: 560px) {
   .bm-host { display: none; }
@@ -1478,6 +1510,10 @@ input[type="range"]::-moz-range-thumb {
 .setting-group .switch { margin-bottom: 10px; }
 
 .setting-group.is-danger .setting-title { color: var(--danger); }
+
+.icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; }
+.icon-actions .btn-sm { height: 30px; }
+.icon-actions .note-sub { margin: 0; }
 
 /* 壁纸网格 */
 .wallpaper-grid {
@@ -1811,7 +1847,6 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 body.is-readonly #btnAddSite,
-body.is-readonly .cat-add,
 body.is-readonly #btnSelectMode,
 body.is-readonly #btnSettings,
 body.is-readonly #btnAddCategory,
@@ -1987,7 +2022,7 @@ body.is-readonly .section-add { display: none !important; }
     </div>
     <div class="modal-tip" id="siteImportTip">
       <svg class="ico" viewBox="0 0 24 24"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H9l2 2h7a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 18 19H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M9 13.5h6M12 10.5v6"/></svg>
-      <span class="modal-tip-text">要一次添加多个站点？<button class="link-btn" id="btnImportFromBookmark" type="button">从浏览器书签导入</button>；只补一条？<button class="link-btn" id="btnPickFromBookmark" type="button">从收藏夹挑一个</button>，会填入本表单并归到当前选中的分类，不新建分类。</span>
+      <span class="modal-tip-text">要一次添加多个站点？<button class="link-btn" id="btnImportFromBookmark" type="button" title="支持书签 HTML 和 Chrome / Edge 的 Bookmarks 收藏夹文件">从浏览器书签导入</button>；只补一条？<button class="link-btn" id="btnPickFromBookmark" type="button" title="支持书签 HTML 和 Chrome / Edge 的 Bookmarks 收藏夹文件">从收藏夹挑一个</button>，会填入本表单并归到当前选中的分类，不新建分类。</span>
     </div>
     <div class="modal-body">
       <form class="form" id="siteForm" novalidate>
@@ -2069,7 +2104,8 @@ body.is-readonly .section-add { display: none !important; }
 </div>
 
 <!-- ===== 从收藏夹挑单个站点 ===== -->
-<input accept=".html,.htm,text/html" hidden id="bmFileInput" type="file">
+<!-- 不加 accept 过滤：Chrome / Edge 正在用的 Bookmarks 收藏夹文件没有扩展名，加了过滤会看不到 -->
+<input hidden id="bmFileInput" type="file">
 <div class="modal" hidden id="bmPickModal">
   <div class="modal-mask" data-close></div>
   <div class="modal-panel modal-narrow">
@@ -2087,10 +2123,20 @@ body.is-readonly .section-add { display: none !important; }
       <div class="bm-list" id="bmList"></div>
       <p class="bm-hint" id="bmHint"></p>
       <p class="note-err" hidden id="bmErr"></p>
+      <details class="bm-help">
+        <summary>选不到当前的收藏夹文件？</summary>
+        <p>支持两类文件：浏览器导出的<strong>书签 HTML</strong>，或 Chrome / Edge 正在使用的收藏夹文件 <code>Bookmarks</code>（JSON，没有扩展名）。</p>
+        <ul>
+          <li>Chrome：<code>%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks</code></li>
+          <li>Edge：<code>%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Bookmarks</code></li>
+        </ul>
+        <p>在选文件窗口的地址栏（或文件名框，按 Ctrl+L）粘贴上面的路径并回车即可定位；用了多用户配置时，文件可能在 <code>Profile 1</code> 等子目录下。旧的 .html 导出文件也能读，但内容只到导出那一刻。</p>
+      </details>
     </div>
     <div class="modal-foot">
       <span class="foot-note" id="bmFootNote">只会填入表单，不会新建分类</span>
       <div class="foot-right">
+        <button class="btn btn-outline" id="btnBmReselect" type="button">重新选择文件</button>
         <button class="btn btn-outline" data-close>取消</button>
       </div>
     </div>
@@ -2119,9 +2165,9 @@ body.is-readonly .section-add { display: none !important; }
       <section class="step-pane" data-pane="1">
         <div class="dropzone" id="dropzone">
           <svg class="ico drop-ico" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-          <p class="drop-title">把书签 HTML 文件拖到这里，或点击选择</p>
-          <p class="drop-sub">支持 Chrome / Edge / Firefox / 360 导出的书签文件</p>
-          <input accept=".html,.htm,text/html" hidden id="fileInput" type="file">
+          <p class="drop-title">把书签文件拖到这里，或点击选择</p>
+          <p class="drop-sub">支持浏览器导出的书签 HTML，以及 Chrome / Edge 的 Bookmarks 收藏夹文件（JSON）</p>
+          <input hidden id="fileInput" type="file">
         </div>
         <p class="note-sub">已安装「书签助手」浏览器扩展？点浏览器工具栏的扩展图标，可直接读取当前收藏夹并发送到本页，无需导出文件。<a href="https://github.com/chongyangli/work-nav/tree/main/extension" target="_blank" rel="noopener" style="color: var(--accent)">查看安装方法</a></p>
         <details class="howto">
@@ -2132,6 +2178,7 @@ body.is-readonly .section-add { display: none !important; }
             <tr><td>Firefox</td><td>书签库（Ctrl+Shift+O）→ 导入和备份 → 导出书签到 HTML</td></tr>
             <tr><td>360 浏览器</td><td>收藏夹 → 管理收藏夹 → 导出</td></tr>
           </table>
+          <p class="note-sub">不想导出也可以直接选浏览器当前的收藏夹文件 <code>Bookmarks</code>（JSON，无扩展名）：Chrome 在 <code>%LOCALAPPDATA%\Google\Chrome\User Data\Default\Bookmarks</code>，Edge 在 <code>%LOCALAPPDATA%\Microsoft\Edge\User Data\Default\Bookmarks</code>；在选文件窗口地址栏粘贴路径并回车即可定位（多用户配置时可能在 <code>Profile 1</code> 等子目录）。</p>
           <p class="note-warn">注：Safari 导出的为 plist 格式，暂不支持。</p>
         </details>
         <p class="note-err" hidden id="importErr"></p>
@@ -2380,12 +2427,20 @@ body.is-readonly .section-add { display: none !important; }
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span class="switch-label">在顶栏显示时间</span>
           </label>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title">站点图标</div>
           <label class="switch">
-            <input id="allowFaviconFetch" type="checkbox">
+            <input checked id="allowFaviconFetch" type="checkbox">
             <span class="switch-track"><span class="switch-thumb"></span></span>
-            <span class="switch-label">联网抓取站点图标（会向第三方域名发起请求）</span>
+            <span class="switch-label">自动获取站点图标（站点 favicon + 公共图标服务）</span>
           </label>
-          <p class="note-sub">关闭时仅使用本地图标或首字母色块，保证全程离线、不外发任何数据。</p>
+          <p class="note-sub">默认开启：先请求站点自己的 /favicon.ico 与 /apple-touch-icon.png，取不到时再请求公共图标服务（favicon.cccyun.cc，失败时回退 DuckDuckGo / Google）；结果按域名缓存在本机，有效 30 天。关闭后不再联网，只显示自定义图标、书签自带图标或首字母色块。内网 / 本机地址不会发往公共图标服务。</p>
+          <div class="icon-actions">
+            <button class="btn btn-outline btn-sm" id="btnFetchIcons" type="button">获取缺失图标</button>
+            <button class="btn btn-outline btn-sm" id="btnClearIconCache" type="button">清除图标缓存</button>
+            <span class="note-sub" id="iconFetchStatus"></span>
+          </div>
         </div>
         <div class="setting-group">
           <div class="setting-title">站内搜不到时，跳转搜索引擎</div>
@@ -2537,7 +2592,7 @@ body.is-readonly .section-add { display: none !important; }
   /* ---------- 应用版本 ---------- */
   // 单一来源：界面上显示的版本号、文档与发布记录都以这里为准。
   // SCHEMA_VERSION（数据结构版本）是另一套编号，改数据结构才动它。
-  const APP_VERSION = '1.8';
+  const APP_VERSION = '1.11';
   const APP_VERSION_DATE = '2026-12-27';
 
   /* ---------- DOM 简写 ---------- */
@@ -2863,7 +2918,7 @@ body.is-readonly .section-add { display: none !important; }
   const KEY_SNAPSHOT = 'worknav:snapshot';
   const KEY_META = 'worknav:meta';
 
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
 
   const DB_NAME = 'worknav';
   const DB_VERSION = 1;
@@ -2955,7 +3010,7 @@ body.is-readonly .section-add { display: none !important; }
     },
     behavior: {
       defaultOpenIn: 'new',
-      allowFaviconFetch: false,
+      allowFaviconFetch: true,
       showClock: true,
       searchEngine: 'baidu',
     },
@@ -2989,8 +3044,17 @@ body.is-readonly .section-add { display: none !important; }
      ============================================================ */
 
   const migrations = {
-    // 示例：1 → 2 的迁移（当前 schema 为 1，暂无实际迁移）
-    // 2: function (data) { ... return data; }
+    /**
+     * v1 → v2（v1.11）：图标自动获取改为默认开启。
+     * 老数据里的 allowFaviconFetch 是旧默认值 false，不迁移的话界面会一直是首字母；
+     * 用户仍可在 设置 → 行为 里手动关闭。
+     */
+    2: function (data) {
+      if (data && data.settings && data.settings.behavior) {
+        data.settings.behavior.allowFaviconFetch = true;
+      }
+      return data;
+    },
   };
 
   function migrate(data) {
@@ -5371,11 +5435,12 @@ body.is-readonly .section-add { display: none !important; }
   /** 分类层级上限：超过这一层的文件夹不再新建分类，站点挂到该层 */
   const MAX_DEPTH = 6;
 
-  /** 需要跳过、不作为分类的根节点名称 */
+  /** 需要跳过、不作为分类的根节点名称（与浏览器导出文件的根容器命名一致） */
   const ROOT_NAMES = [
     '收藏夹栏', '收藏夹', '书签栏', '书签菜单', '书签工具栏', '书签', '其他书签', '其它书签',
+    '其他收藏夹', '其它收藏夹', '移动设备书签', '移动收藏夹', '移动书签',
     'favorites bar', 'favorites', 'bookmarks bar', 'bookmarks toolbar', 'bookmarks menu',
-    'bookmarks', 'other bookmarks', 'mobile bookmarks', 'reading list',
+    'bookmarks', 'other bookmarks', 'other favorites', 'mobile bookmarks', 'mobile favorites', 'reading list',
   ];
 
   /** 路径分隔符：用不可见字符，避免和文件夹名里的普通字符冲突 */
@@ -5404,16 +5469,92 @@ body.is-readonly .section-add { display: none !important; }
     return (path || []).join(SEP);
   }
 
-  /**
-   * 解析书签 HTML
-   * @param {string} html 文件文本内容
-   * @returns {{ok:boolean, message?:string, categories:Array, sites:Array, stats:object}}
-   */
-  function parse(html) {
-    if (!html || !String(html).trim()) {
-      return { ok: false, message: '文件内容为空' };
+  /** 清理文本：去控制字符、折叠空白 */
+  function cleanText(t) {
+    return String(t || '')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /** 收尾：分类按完整路径去重、累计站点数，并生成统一的返回结构 */
+  function finalizeResult(catRecords, sites, skipped, maxDepth, format) {
+    if (!sites.length) {
+      return {
+        ok: false,
+        format: format,
+        message: skipped
+          ? '没有解析到可导入的书签：' + skipped + ' 条链接被跳过（重复、非 http(s) 或格式异常）。'
+          : format === 'browser-json'
+            ? '这个收藏夹里没有任何书签。先在浏览器里收藏几个站点再试。'
+            : '没有解析到任何有效书签。可能原因：文件是空书签，或导出的是 Safari 的 plist 格式（暂不支持）。',
+      };
     }
 
+    const catMap = new Map(); // pathKey -> category
+    const order = [];
+    catRecords.forEach((c) => {
+      const k = pathKey(c.path);
+      if (catMap.has(k)) return;
+      catMap.set(k, {
+        name: c.name,
+        icon: c.icon || '',
+        path: c.path,
+        depth: c.path.length,
+        count: 0, // 含所有子分类的站点数
+        direct: 0, // 只算直属站点
+        samples: [],
+      });
+      order.push(k);
+    });
+
+    sites.forEach((s) => {
+      const names = s.path.slice();
+      // 自底向上累加每一层的计数
+      for (let d = names.length; d > 0; d--) {
+        const k = pathKey(names.slice(0, d));
+        const c = catMap.get(k);
+        if (!c) continue;
+        c.count++;
+        if (d === names.length) {
+          c.direct++;
+          if (c.samples.length < 3) c.samples.push(s.name);
+        }
+      }
+    });
+
+    const categories = order.map((k) => catMap.get(k));
+    const topCategories = categories.filter((c) => c.depth === 1).length;
+
+    return {
+      ok: true,
+      format: format,
+      categories: categories,
+      sites: sites,
+      stats: {
+        sites: sites.length,
+        categories: categories.length,
+        topCategories: topCategories,
+        maxDepth: maxDepth,
+        skipped: skipped,
+      },
+    };
+  }
+
+  /** Chrome / Edge 收藏夹文件里 date_added 是 1601 纪元的微秒；个别工具给的是毫秒 */
+  function chromeDateToMs(raw) {
+    const n = Number(raw);
+    if (!isFinite(n) || n <= 0) return 0;
+    if (n > 1e14) return Math.max(0, Math.round(n / 1000) - 11644473600000);
+    if (n > 1e11) return Math.round(n);
+    return 0;
+  }
+
+  /**
+   * 解析书签 HTML（Netscape Bookmark File Format）
+   * @param {string} html 文件文本内容
+   */
+  function parseHtml(html) {
     const doc = new DOMParser().parseFromString(String(html), 'text/html');
 
     // 校验是不是书签文件
@@ -5421,9 +5562,16 @@ body.is-readonly .section-add { display: none !important; }
     if (!firstDl) {
       return {
         ok: false,
-        message: '没有在文件中找到书签结构，请确认导出的是「书签 HTML 文件」而不是浏览器主页或其它网页。',
+        message:
+          '没有在文件中找到书签结构。请选择浏览器导出的书签 HTML，或 Chrome / Edge 的 Bookmarks 收藏夹文件（JSON）；不要选浏览器主页或其它网页。',
       };
     }
+
+    // 浏览器导出文件在最外层包了根容器（收藏夹栏 / 书签栏 / 其他书签 …），
+    // 工具栏根通常带 PERSONAL_TOOLBAR_FOLDER="true"。只有这种文件才跳过顶层根容器；
+    // 自己导出的书签 HTML（Bookmark.toHtml）没有根容器包装，顶层分类恰好叫「书签栏」也不会被误吞。
+    // 注意：只跳过最外层的根容器，收藏夹栏里面用户自己建的「书签栏 / 收藏夹」子文件夹要保留。
+    const docHasRootMarker = !!doc.querySelector('h3[personal_toolbar_folder]');
 
     const catRecords = []; // { name, path:[names], icon }
     const sites = []; // { name, url, path:[names], categoryName, parentName, icon, tags, addDate }
@@ -5438,8 +5586,9 @@ body.is-readonly .section-add { display: none !important; }
     /**
      * @param {Element} dl 当前层的 <DL>
      * @param {Array<{name:string, icon:string}>} path 当前分类路径
+     * @param {boolean} topLevel 是否是文件最外层的 <DL>（只有这一层的根容器才跳过）
      */
-    function walk(dl, path) {
+    function walk(dl, path, topLevel) {
       if (!dl || !dl.children) return;
 
       // 收集本层的 DT（因为隐式闭合，DT 可能被重排，这里以 DL 的直接子元素为准）
@@ -5457,24 +5606,24 @@ body.is-readonly .section-add { display: none !important; }
 
           if (h3) {
             const name = cleanText(h3.textContent);
-            const nextPath = handleFolder(name, path, h3);
-            if (subDl) walk(subDl, nextPath);
+            const nextPath = handleFolder(name, path, h3, topLevel);
+            if (subDl) walk(subDl, nextPath, false);
           } else if (a) {
             pushSite(a, path);
           }
 
           // 有些导出文件把嵌套 DL 放在 DT 的同级，而不是内部
-          if (!h3 && !a && subDl) walk(subDl, path);
+          if (!h3 && !a && subDl) walk(subDl, path, false);
         } else if (tag === 'H3') {
           // 结构被完全打平的兜底
           const name = cleanText(node.textContent);
-          const nextPath = handleFolder(name, path, node);
+          const nextPath = handleFolder(name, path, node, topLevel);
           const nextDl = nextSiblingDl(node);
-          if (nextDl) walk(nextDl, nextPath);
+          if (nextDl) walk(nextDl, nextPath, false);
         } else if (tag === 'A') {
           pushSite(node, path);
         } else if (tag === 'DL') {
-          walk(node, path);
+          walk(node, path, false);
         } else if (tag === 'P') {
           // 空的 <p> 占位，忽略
           continue;
@@ -5483,11 +5632,14 @@ body.is-readonly .section-add { display: none !important; }
     }
 
     /** 处理一个文件夹节点，返回新的路径 */
-    function handleFolder(name, path, element) {
+    function handleFolder(name, path, element, topLevel) {
       if (!name) return path;
 
-      // 根容器：不作为分类，其子文件夹提升为一级
-      if (isRootName(name)) return path;
+      // 根容器：不作为分类，其子文件夹提升为一级。
+      // 工具栏根由属性识别；其余根容器只在文件确实带根容器标记、且位于最外层时才按名称跳过。
+      const toolbar = (element.getAttribute('personal_toolbar_folder') || '').trim().toLowerCase();
+      if (toolbar === 'true' || toolbar === '1') return path;
+      if (topLevel && docHasRootMarker && isRootName(name)) return path;
 
       // 达到层级上限：不再新建分类，站点挂到当前最深一层
       if (path.length >= MAX_DEPTH) return path;
@@ -5541,7 +5693,13 @@ body.is-readonly .section-add { display: none !important; }
       seenUrl.add(key);
 
       const addDate = Number(aEl.getAttribute('add_date') || aEl.getAttribute('ADD_DATE') || 0);
-      const icon = aEl.getAttribute('icon') || aEl.getAttribute('ICON') || '';
+      let icon = aEl.getAttribute('icon') || aEl.getAttribute('ICON') || '';
+      // Edge / Firefox 导出的 ICON 属性自带 base64 图标：保留下来，导入时存进本机图标缓存
+      if (/^data:/i.test(icon)) {
+        if (!/^data:image\//i.test(icon) || icon.length > 12000) icon = '';
+      } else if (icon.length > 2000) {
+        icon = '';
+      }
 
       const names = path.map((p) => p.name);
 
@@ -5551,8 +5709,7 @@ body.is-readonly .section-add { display: none !important; }
         path: names,
         categoryName: names.length ? names[names.length - 1] : '',
         parentName: names.length > 1 ? names[names.length - 2] : '',
-        // 内置 base64 图标体积较大，默认不保存；仅当很短时保留
-        icon: icon && icon.length < 20000 && !/^data:/i.test(icon) ? icon : '',
+        icon: icon,
         tags: parseTagsAttr(aEl),
         addDate: addDate ? addDate * 1000 : 0,
       });
@@ -5581,76 +5738,141 @@ body.is-readonly .section-add { display: none !important; }
       return ic.length <= 4 ? ic : '';
     }
 
-    function cleanText(t) {
-      return String(t || '')
-        .replace(/[\u0000-\u001f\u007f]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
     /* ---------- 执行 ---------- */
     try {
-      walk(firstDl, []);
+      walk(firstDl, [], true);
     } catch (e) {
       console.error('[worknav] 书签解析异常', e);
       return { ok: false, message: '解析出错：' + (e.message || '未知错误') };
     }
 
-    if (!sites.length) {
+    return finalizeResult(catRecords, sites, skipped, maxDepth, 'html');
+  }
+
+  /**
+   * 解析 Chrome / Edge 正在使用的收藏夹文件（Bookmarks，JSON，无扩展名）
+   * 结构：{ roots: { bookmark_bar: { children: [...] }, other: {...}, synced: {...} } }
+   * 节点：文件夹 { type:'folder', name, children: [] } / 书签 { type:'url', name, url }
+   * @param {object} data JSON.parse 后的对象
+   */
+  function parseBrowserJson(data) {
+    const roots = data && data.roots;
+    if (!roots || typeof roots !== 'object') {
       return {
         ok: false,
-        message: '没有解析到任何有效书签。可能原因：文件是空书签，或导出的是 Safari 的 plist 格式（暂不支持）。',
+        message:
+          '这个 JSON 不是 Chrome / Edge 的收藏夹文件（缺少 roots 结构）。请选择浏览器导出的书签 HTML，或 Bookmarks 收藏夹文件。',
       };
     }
 
-    /* ---------- 整理分类：按完整路径去重，并累计站点数 ---------- */
-    const catMap = new Map(); // pathKey -> category
-    const order = [];
-    catRecords.forEach((c) => {
-      const k = pathKey(c.path);
-      if (catMap.has(k)) return;
-      catMap.set(k, {
-        name: c.name,
-        icon: c.icon,
-        path: c.path,
-        depth: c.path.length,
-        count: 0, // 含所有子分类的站点数
-        direct: 0, // 只算直属站点
-        samples: [],
-      });
-      order.push(k);
-    });
+    const catRecords = [];
+    const sites = [];
+    const seenUrl = new Set();
+    let skipped = 0;
+    let maxDepth = 0;
 
-    sites.forEach((s) => {
-      const names = s.path.slice();
-      // 自底向上累加每一层的计数
-      for (let d = names.length; d > 0; d--) {
-        const k = pathKey(names.slice(0, d));
-        const c = catMap.get(k);
-        if (!c) continue;
-        c.count++;
-        if (d === names.length) {
-          c.direct++;
-          if (c.samples.length < 3) c.samples.push(s.name);
-        }
+    function pushSite(node, path) {
+      const rawUrl = node.url || '';
+      const name = cleanText(node.name || node.title) || rawUrl;
+      if (isSkippable(rawUrl, name)) {
+        skipped++;
+        return;
       }
+      const n = U.normalizeUrl(rawUrl);
+      if (!n.ok) {
+        skipped++;
+        return;
+      }
+      const key = U.urlKey(n.url);
+      if (seenUrl.has(key)) {
+        skipped++;
+        return;
+      }
+      seenUrl.add(key);
+
+      const names = path.map((p) => p.name);
+      const dateRaw = node.date_added != null ? node.date_added : node.dateAdded;
+      sites.push({
+        name: name.slice(0, 60),
+        url: n.url,
+        path: names,
+        categoryName: names.length ? names[names.length - 1] : '',
+        parentName: names.length > 1 ? names[names.length - 2] : '',
+        icon: '',
+        tags: [],
+        addDate: chromeDateToMs(dateRaw),
+      });
+    }
+
+    function walkNode(node, path) {
+      if (!node || typeof node !== 'object') return;
+      // 书签节点：有 url 就是链接
+      if (typeof node.url === 'string' && node.url) {
+        pushSite(node, path);
+        return;
+      }
+      const children = Array.isArray(node.children) ? node.children : null;
+      if (!children && node.type !== 'folder') return;
+
+      let nextPath = path;
+      const name = cleanText(node.name || node.title);
+      if (name && path.length < MAX_DEPTH && !(path.length && path[path.length - 1].name === name)) {
+        catRecords.push({
+          name: name,
+          icon: '',
+          path: path.map((p) => p.name).concat([name]),
+        });
+        nextPath = path.concat([{ name: name }]);
+        if (nextPath.length > maxDepth) maxDepth = nextPath.length;
+      }
+      (children || []).forEach((child) => walkNode(child, nextPath));
+    }
+
+    // 根容器本身不计入层级：bookmark_bar（收藏夹栏）/ other（其他收藏夹）/ synced（移动收藏夹）
+    const preferred = ['bookmark_bar', 'other', 'synced', 'mobile'];
+    const keys = Object.keys(roots);
+    const ordered = preferred.filter((k) => keys.indexOf(k) >= 0).concat(keys.filter((k) => preferred.indexOf(k) < 0));
+    ordered.forEach((k) => {
+      const root = roots[k];
+      if (!root || typeof root !== 'object') return;
+      const children = Array.isArray(root.children) ? root.children : [];
+      children.forEach((child) => walkNode(child, []));
     });
 
-    const categories = order.map((k) => catMap.get(k));
-    const topCategories = categories.filter((c) => c.depth === 1).length;
+    return finalizeResult(catRecords, sites, skipped, maxDepth, 'browser-json');
+  }
 
-    return {
-      ok: true,
-      categories: categories,
-      sites: sites,
-      stats: {
-        sites: sites.length,
-        categories: categories.length,
-        topCategories: topCategories,
-        maxDepth: maxDepth,
-        skipped: skipped,
-      },
-    };
+  /**
+   * 解析书签文件：自动识别 Netscape 书签 HTML 与 Chrome / Edge 的 Bookmarks（JSON）
+   * @param {string} text 文件文本内容
+   * @returns {{ok:boolean, format?:string, message?:string, categories:Array, sites:Array, stats:object}}
+   */
+  function parse(text) {
+    const raw = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+    const body = raw.trim();
+    if (!body) {
+      return { ok: false, message: '文件内容为空' };
+    }
+
+    // Chrome / Edge 的 Bookmarks 文件（以及其它 JSON 书签导出）以 { 开头
+    if (body.charAt(0) === '{' || body.charAt(0) === '[') {
+      let data = null;
+      try {
+        data = JSON.parse(body);
+      } catch (e) {
+        return { ok: false, message: 'JSON 解析失败，文件可能已损坏：' + (e.message || '未知错误') };
+      }
+      if (data && !Array.isArray(data) && data.roots && typeof data.roots === 'object') {
+        return parseBrowserJson(data);
+      }
+      return {
+        ok: false,
+        message:
+          '这个 JSON 不是 Chrome / Edge 的收藏夹文件（缺少 roots 收藏夹结构）。请改选书签 HTML，或浏览器收藏夹目录下的 Bookmarks 文件。',
+      };
+    }
+
+    return parseHtml(raw);
   }
 
   /**
@@ -5775,10 +5997,510 @@ body.is-readonly .section-add { display: none !important; }
     MAX_DEPTH,
     SEP,
     parse,
+    parseBrowserJson,
     toHtml,
     filterSelection,
     isRootName,
     pathKey,
+  };
+})(window);
+
+/* ===== icons.js ===== */
+/* ============================================================
+   icons.js — 站点图标：候选源、加载回退、按域名缓存
+   ------------------------------------------------------------
+   候选顺序：
+     1. 站点自定义图标（site.icon，http(s) 或 data:）
+     2. 本机图标缓存（含书签 HTML 带入的 base64 图标）
+     3. 站点自身 /favicon.ico、/apple-touch-icon.png
+     4. 公共图标服务（仅公网域名）：favicon.cccyun.cc → DuckDuckGo → Google
+   结果按域名写入 localStorage（worknav:iconcache:v1）：
+     成功缓存 30 天，失败冷却 24 小时，避免反复请求。
+   ============================================================ */
+(function (global) {
+  'use strict';
+
+  const CACHE_KEY = 'worknav:iconcache:v1';
+  const CACHE_MAX = 500;
+  const TTL_OK = 30 * 24 * 60 * 60 * 1000;
+  const TTL_FAIL = 24 * 60 * 60 * 1000;
+  const DATA_URL_MAX = 12000;
+  const LOAD_TIMEOUT = 6000;
+
+  let cache = null;
+  let writeTimer = 0;
+
+  /* ============================================================
+     缓存读写（localStorage，按域名索引）
+     ============================================================ */
+
+  function readCache() {
+    if (cache) return cache;
+    cache = Object.create(null);
+    try {
+      const raw = JSON.parse(global.localStorage.getItem(CACHE_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        Object.keys(raw).forEach(function (host) {
+          const e = raw[host];
+          if (e && typeof e.url === 'string' && Number.isFinite(e.ts)) {
+            cache[host] = { url: e.url, ts: e.ts };
+          }
+        });
+      }
+    } catch (e) {
+      /* 损坏或不可用：当作空缓存 */
+    }
+    return cache;
+  }
+
+  function flushCache() {
+    if (writeTimer) {
+      clearTimeout(writeTimer);
+      writeTimer = 0;
+    }
+    if (!cache) return;
+    const keys = Object.keys(cache);
+    if (keys.length > CACHE_MAX) {
+      keys.sort(function (a, b) {
+        return cache[a].ts - cache[b].ts;
+      });
+      keys.slice(0, keys.length - CACHE_MAX).forEach(function (k) {
+        delete cache[k];
+      });
+    }
+    try {
+      global.localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {
+      // 容量不足：丢掉最旧的一半再试一次
+      const rest = Object.keys(cache).sort(function (a, b) {
+        return cache[a].ts - cache[b].ts;
+      });
+      rest.slice(0, Math.ceil(rest.length / 2)).forEach(function (k) {
+        delete cache[k];
+      });
+      try {
+        global.localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+      } catch (e2) {
+        /* 忽略：缓存写不进去不影响显示 */
+      }
+    }
+  }
+
+  function writeCache() {
+    if (writeTimer) return;
+    writeTimer = setTimeout(function () {
+      writeTimer = 0;
+      flushCache();
+    }, 300);
+  }
+
+  function getEntry(host) {
+    if (!host) return null;
+    return readCache()[host] || null;
+  }
+
+  function isFresh(entry, now) {
+    if (!entry) return false;
+    if (entry.url && entry.url.indexOf('data:') === 0) return true; // 内置图标不会过期
+    const ttl = entry.url ? TTL_OK : TTL_FAIL;
+    return now - entry.ts < ttl;
+  }
+
+  function putEntry(host, url) {
+    if (!host) return;
+    readCache()[host] = { url: url || '', ts: Date.now() };
+    writeCache();
+  }
+
+  function touchEntry(host) {
+    const c = readCache();
+    if (c[host]) {
+      c[host].ts = Date.now();
+      writeCache();
+    }
+  }
+
+  /** 写入一个书签文件自带的内置图标（data:image/...），返回是否成功 */
+  function seed(host, dataUrl) {
+    if (!host || typeof dataUrl !== 'string') return false;
+    if (!/^data:image\//i.test(dataUrl) || dataUrl.length > DATA_URL_MAX) return false;
+    readCache()[host] = { url: dataUrl, ts: Date.now() };
+    writeCache();
+    return true;
+  }
+
+  function seedFromUrl(url, dataUrl) {
+    const u = parseHttp(url);
+    if (!u) return false;
+    return seed(u.host.toLowerCase(), dataUrl);
+  }
+
+  function clearCache() {
+    cache = Object.create(null);
+    if (writeTimer) {
+      clearTimeout(writeTimer);
+      writeTimer = 0;
+    }
+    try {
+      global.localStorage.removeItem(CACHE_KEY);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function cacheStats() {
+    const c = readCache();
+    const hosts = Object.keys(c);
+    let ok = 0;
+    let data = 0;
+    let fail = 0;
+    hosts.forEach(function (h) {
+      const e = c[h];
+      if (!e.url) fail++;
+      else if (e.url.indexOf('data:') === 0) data++;
+      else ok++;
+    });
+    return { total: hosts.length, ok: ok, data: data, fail: fail };
+  }
+
+  function describeCache() {
+    const s = cacheStats();
+    if (!s.total) return '本机还没有缓存任何图标';
+    const parts = [];
+    const got = s.ok + s.data;
+    if (got) parts.push('已缓存 ' + got + ' 个域名的图标');
+    if (s.data) parts.push('其中 ' + s.data + ' 个来自书签自带图标');
+    if (s.fail) parts.push(s.fail + ' 个暂未找到');
+    return parts.join('，');
+  }
+
+  /* ============================================================
+     URL / 域名判断
+     ============================================================ */
+
+  function parseHttp(url) {
+    try {
+      const u = new URL(String(url || ''));
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hostKey(url) {
+    const u = parseHttp(url);
+    return u ? u.host.toLowerCase() : '';
+  }
+
+  /** 内网 / 本机地址：不请求公共图标服务（它们只会返回通用占位图） */
+  function isPrivateHost(hostname) {
+    const h = String(hostname || '').toLowerCase();
+    if (!h) return true;
+    if (h === 'localhost') return true;
+    if (/\.(local|lan|internal|intranet|corp|home|localhost)$/.test(h)) return true;
+    if (h.indexOf('.') < 0) return true; // 单标签主机名（内网机器名）
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true; // IPv4
+    if (h.charAt(0) === '[' || h.indexOf(':') >= 0) return true; // IPv6
+    return false;
+  }
+
+  /* ============================================================
+     候选图标源
+     ============================================================ */
+
+  function customIcon(val) {
+    const v = String(val || '').trim();
+    if (!v) return '';
+    if (/^(https?:|data:)/i.test(v)) return v;
+    return '';
+  }
+
+  /**
+   * 生成候选列表（顺序即回退顺序）
+   * @param {{url:string, icon?:string}} site
+   * @param {{auto?:boolean, ignoreCache?:boolean}} opts
+   */
+  function candidates(site, opts) {
+    opts = opts || {};
+    const list = [];
+    const seen = Object.create(null);
+    function add(url, auto, kind) {
+      if (!url || seen[url]) return;
+      seen[url] = 1;
+      list.push({ url: url, auto: !!auto, kind: kind || 'auto' });
+    }
+
+    const custom = customIcon(site.icon);
+    if (custom) add(custom, false, 'custom');
+
+    const u = parseHttp(site.url);
+    const host = u ? u.host.toLowerCase() : '';
+    const entry = host && !opts.ignoreCache ? getEntry(host) : null;
+
+    // 书签文件带入的 base64 图标：纯本地，不联网也显示
+    if (entry && entry.url && entry.url.indexOf('data:') === 0) add(entry.url, true, 'cache');
+
+    const settings = global.Store.getSettings();
+    const allow = opts.auto === false ? false : !!settings.behavior.allowFaviconFetch;
+    if (!u) return list;
+
+    // 上次成功解析出的地址优先（通常是更快、更稳的那个源）
+    // cacheOnly：仅使用缓存（预览时不想额外探测），不发起新的候选探测
+    if (entry && entry.url && entry.url.indexOf('data:') !== 0 && (allow || opts.cacheOnly)) {
+      add(entry.url, true, 'cache');
+    }
+    if (!allow) return list;
+
+    // 上次失败仍在冷却期：不再重试整套候选，直接首字母兜底
+    if (entry && !entry.url && isFresh(entry, Date.now()) && !opts.ignoreCache) return list;
+
+    add(u.origin + '/favicon.ico', true, 'origin');
+    add(u.origin + '/apple-touch-icon.png', true, 'origin');
+
+    if (!isPrivateHost(u.hostname)) {
+      const h = u.hostname.toLowerCase();
+      // favicon.cccyun.cc：国内可达、速度快，不存在的域名返回 403（不会用占位图冒充）
+      add('https://favicon.cccyun.cc/' + encodeURIComponent(h), true, 'service');
+      add('https://icons.duckduckgo.com/ip3/' + encodeURIComponent(h) + '.ico', true, 'service');
+      add('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(h), true, 'service');
+    }
+    return list;
+  }
+
+  /* ============================================================
+     图标构建
+     ============================================================ */
+
+  function firstLetter(name) {
+    const s = String(name || '').trim();
+    if (!s) return '?';
+    const ch = s[0];
+    if (/[\u4e00-\u9fa5]/.test(ch)) return ch;
+    if (/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
+    if (/[0-9]/.test(ch)) return ch;
+    return '?';
+  }
+
+  /**
+   * 生成图标元素：自定义 / 缓存 → favicon → 图标服务 → 首字母色块兜底
+   * @param {{name?:string, url?:string, icon?:string}} site
+   * @param {number} [size] 预留
+   * @param {{auto?:boolean, timeout?:number}} [opts]
+   */
+  function buildIcon(site, size, opts) {
+    opts = opts || {};
+    const box = global.U.el('div', { class: 'card-icon' });
+    const letter = firstLetter(site.name);
+    const bg = global.U.hashColor(site.name || site.url);
+    const list = candidates(site, opts);
+    const u = parseHttp(site.url);
+    const host = u ? u.host.toLowerCase() : '';
+    const settings = global.Store.getSettings();
+    const allowFetch = opts.auto === false ? false : !!settings.behavior.allowFaviconFetch;
+    const timeout = opts.timeout || LOAD_TIMEOUT;
+
+    let idx = 0;
+    let timer = 0;
+    let settled = false;
+
+    function fallback() {
+      box.style.background = bg;
+      box.textContent = letter;
+    }
+
+    if (!list.length) {
+      fallback();
+      return box;
+    }
+
+    const img = global.U.el('img', {
+      alt: '',
+      loading: 'lazy',
+      decoding: 'async',
+      referrerpolicy: 'no-referrer',
+    });
+
+    function clearTimer() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+    }
+
+    function next() {
+      if (settled) return;
+      clearTimer();
+      if (idx >= list.length) {
+        settled = true;
+        if (host && allowFetch) putEntry(host, ''); // 失败冷却 24 小时
+        fallback();
+        return;
+      }
+      const item = list[idx];
+      img.src = item.url;
+      if (/^https?:/i.test(item.url)) {
+        timer = setTimeout(function () {
+          timer = 0;
+          fail();
+        }, timeout);
+      }
+    }
+
+    function fail() {
+      if (settled) return;
+      clearTimer();
+      idx++;
+      next();
+    }
+
+    function ok() {
+      if (settled) return;
+      settled = true;
+      clearTimer();
+      box.style.background = 'transparent';
+      if (host && allowFetch) {
+        const item = list[idx];
+        if (item && item.auto) {
+          if (item.kind === 'cache') touchEntry(host);
+          else putEntry(host, item.url);
+        }
+      }
+    }
+
+    img.addEventListener('error', fail);
+    img.addEventListener('load', function () {
+      if (!img.naturalWidth) {
+        fail();
+        return;
+      }
+      ok();
+    });
+
+    next();
+    box.appendChild(img);
+    void size;
+    return box;
+  }
+
+  /* ============================================================
+     批量获取（设置面板里手动触发）
+     ============================================================ */
+
+  function probe(url, timeout) {
+    return new Promise(function (resolve) {
+      let done = false;
+      const img = new Image();
+      const t = setTimeout(function () {
+        if (done) return;
+        done = true;
+        img.onload = img.onerror = null;
+        resolve(false);
+      }, timeout || LOAD_TIMEOUT);
+      img.referrerPolicy = 'no-referrer';
+      img.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        resolve(img.naturalWidth > 0);
+      };
+      img.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        resolve(false);
+      };
+      img.src = url;
+    });
+  }
+
+  /**
+   * 为所有缺少图标的站点批量抓取图标（忽略失败冷却，强制重试）
+   * @param {(p:{done:number,total:number,ok:number})=>void} [onProgress]
+   */
+  async function fetchMissing(onProgress) {
+    const sites = typeof global.Store.getSites === 'function' ? global.Store.getSites() : [];
+    const now = Date.now();
+    const targets = [];
+    const seen = Object.create(null);
+    const MAX_TARGETS = 300;
+
+    sites.forEach(function (site) {
+      if (targets.length >= MAX_TARGETS) return;
+      if (customIcon(site.icon)) return;
+      const u = parseHttp(site.url);
+      if (!u) return;
+      const host = u.host.toLowerCase();
+      if (seen[host]) return;
+      seen[host] = 1;
+      const entry = getEntry(host);
+      if (entry && entry.url && isFresh(entry, now)) return; // 已有可用图标
+      const list = candidates({ url: site.url, icon: '' }, { ignoreCache: true });
+      if (list.length) {
+        targets.push({
+          host: host,
+          urls: list.map(function (x) {
+            return x.url;
+          }),
+        });
+      }
+    });
+
+    const total = targets.length;
+    if (!total) {
+      if (onProgress) onProgress({ done: 0, total: 0, ok: 0 });
+      return { total: 0, ok: 0 };
+    }
+
+    let cursor = 0;
+    let done = 0;
+    let okCount = 0;
+
+    async function worker() {
+      while (cursor < targets.length) {
+        const t = targets[cursor++];
+        let found = '';
+        for (let i = 0; i < t.urls.length; i++) {
+          const good = await probe(t.urls[i], LOAD_TIMEOUT);
+          if (good) {
+            found = t.urls[i];
+            break;
+          }
+        }
+        putEntry(t.host, found);
+        if (found) okCount++;
+        done++;
+        if (onProgress) onProgress({ done: done, total: total, ok: okCount });
+      }
+    }
+
+    const workers = [];
+    for (let i = 0; i < Math.min(4, total); i++) workers.push(worker());
+    await Promise.all(workers);
+    flushCache();
+    return { total: total, ok: okCount };
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('pagehide', function () {
+      if (writeTimer) flushCache();
+    });
+  }
+
+  global.Icons = {
+    CACHE_KEY: CACHE_KEY,
+    DATA_URL_MAX: DATA_URL_MAX,
+    buildIcon: buildIcon,
+    candidates: candidates,
+    firstLetter: firstLetter,
+    fetchMissing: fetchMissing,
+    clearCache: clearCache,
+    cacheStats: cacheStats,
+    describeCache: describeCache,
+    seed: seed,
+    seedFromUrl: seedFromUrl,
+    hostKey: hostKey,
+    isPrivateHost: isPrivateHost,
+    flushCache: flushCache,
   };
 })(window);
 
@@ -5790,89 +6512,16 @@ body.is-readonly .section-add { display: none !important; }
 (function (global) {
   'use strict';
 
-  const iconCache = Object.create(null); // url -> true/false（图标加载结果）
-
   /* ============================================================
-     图标
+     图标（实现见 icons.js：候选源、回退、按域名缓存）
      ============================================================ */
 
-  /** 生成图标元素：优先本地 → favicon → 服务 → 首字母兜底 */
-  function buildIcon(site, size) {
-    const box = U.el('div', { class: 'card-icon' });
-    const letter = firstLetter(site.name);
-    const bg = U.hashColor(site.name || site.url);
-
-    const candidates = iconCandidates(site);
-
-    if (!candidates.length) {
-      box.style.background = bg;
-      box.textContent = letter;
-      return box;
-    }
-
-    const img = U.el('img', {
-      alt: '',
-      loading: 'lazy',
-      decoding: 'async',
-      referrerpolicy: 'no-referrer',
-    });
-
-    let idx = 0;
-    img.addEventListener('error', () => {
-      idx++;
-      if (idx < candidates.length) {
-        img.src = candidates[idx];
-      } else {
-        // 全部失败 → 首字母兜底
-        box.removeChild(img);
-        box.style.background = bg;
-        box.textContent = letter;
-      }
-    });
-    img.addEventListener('load', () => {
-      box.style.background = 'transparent';
-    });
-
-    img.src = candidates[0];
-    box.appendChild(img);
-    void size;
-    return box;
-  }
-
-  function iconCandidates(site) {
-    const list = [];
-    const settings = global.Store.getSettings();
-    const allowFetch = settings.behavior.allowFaviconFetch;
-
-    // 1. 用户自定义（本地缓存 or 完整地址）
-    if (site.icon) {
-      if (/^(https?:|data:)/i.test(site.icon)) list.push(site.icon);
-      else if (site.icon.indexOf('img:') === 0) list.push(site.icon); // 预留
-    }
-
-    if (!allowFetch) return list;
-
-    // 2. 站点自身 favicon.ico → 3. DuckDuckGo 图标服务 → 4. Google 图标服务
-    //    （按可达性排序：Google 服务在部分网络环境不可达，放到最后兜底）
-    try {
-      const u = new URL(site.url);
-      list.push(u.origin + '/favicon.ico');
-      list.push('https://icons.duckduckgo.com/ip3/' + encodeURIComponent(u.hostname) + '.ico');
-      list.push('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(u.hostname));
-    } catch (e) {
-      /* ignore */
-    }
-    return list;
+  function buildIcon(site, size, opts) {
+    return global.Icons.buildIcon(site, size, opts);
   }
 
   function firstLetter(name) {
-    const s = String(name || '').trim();
-    if (!s) return '?';
-    const ch = s[0];
-    if (/[\u4e00-\u9fa5]/.test(ch)) return ch;
-    if (/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
-    if (/[0-9]/.test(ch)) return ch;
-    return '?';
+    return global.Icons.firstLetter(name);
   }
 
   /* ============================================================
@@ -6088,26 +6737,6 @@ body.is-readonly .section-add { display: none !important; }
 
     tree.forEach((node) => renderNode(node, 1));
 
-    // 列表末尾的「添加站点」入口：和分类行同款，随列表滚动；只读快照下不提供
-    if (!readonly) {
-      frag.appendChild(
-        U.el(
-          'div',
-          {
-            class: 'cat-item cat-add',
-            dataset: { addsite: '1' },
-            role: 'button',
-            tabindex: '0',
-            title: '添加站点（默认归入当前选中的分类）',
-          },
-          [
-            U.el('span', { class: 'cat-ico', text: '＋' }),
-            U.el('span', { class: 'cat-name', text: '添加站点' }),
-          ]
-        )
-      );
-    }
-
     list.appendChild(frag);
   }
 
@@ -6156,25 +6785,30 @@ body.is-readonly .section-add { display: none !important; }
         section.classList.add('is-nested');
         section.style.setProperty('--depth', String(Math.min(g.depth - 1, 3)));
       }
-      const head = U.el('div', { class: 'section-head', title: '点击折叠 / 展开' }, [
+      // 分类标题后紧跟「添加站点」按钮（只读快照不提供）；分隔线把按钮和折叠箭头推到右侧
+      const headChildren = [
         U.el('div', { class: 'section-title' }, [
           U.el('span', { class: 'cat-ico', text: g.icon || '📁' }),
           g.parentPath ? U.el('span', { class: 'section-path', text: g.parentPath + ' / ' }) : null,
           document.createTextNode(g.name),
         ]),
         U.el('span', { class: 'section-count', text: String(g.sites.length) }),
-        U.el('span', { class: 'section-line' }),
-        U.el('span', { class: 'section-caret', text: '▾' }),
-      ]);
+      ];
       if (!readonly) {
-        head.appendChild(
+        headChildren.push(
           U.el('button', {
             class: 'section-add',
+            type: 'button',
             title: '在此分类下添加站点',
             dataset: { addto: g.id, addname: g.name },
-          }, [U.el('span', { text: '＋ 添加' })])
+          }, [U.el('span', { text: '＋ 添加站点' })])
         );
       }
+      headChildren.push(
+        U.el('span', { class: 'section-line' }),
+        U.el('span', { class: 'section-caret', text: '▾' })
+      );
+      const head = U.el('div', { class: 'section-head', title: '点击折叠 / 展开' }, headChildren);
       section.appendChild(head);
 
       const grid = U.el('div', { class: 'card-grid' });
@@ -6478,6 +7112,7 @@ body.is-readonly .section-add { display: none !important; }
     // 行为
     U.$('#showClock').checked = !!s.behavior.showClock;
     U.$('#allowFaviconFetch').checked = !!s.behavior.allowFaviconFetch;
+    if (U.$('#iconFetchStatus') && global.Icons) U.$('#iconFetchStatus').textContent = global.Icons.describeCache();
     U.$('#showDesc').checked = !!s.layout.showDescription;
     if (U.$('#showTags')) U.$('#showTags').checked = s.layout.showTags !== false;
     if (U.$('#bgRotate')) U.$('#bgRotate').checked = !!s.background.rotate.enabled;
@@ -6950,7 +7585,7 @@ body.is-readonly .section-add { display: none !important; }
     clearFieldErrors();
     $('#btnSaveAndNew').hidden = !!editingSiteId;
     $('#siteImportTip').hidden = !!editingSiteId;
-    updatePreview();
+    updatePreview({ auto: true });
     openModal('siteModal');
 
     setTimeout(() => $('#fName').focus(), 60);
@@ -6963,9 +7598,19 @@ body.is-readonly .section-add { display: none !important; }
     $('#fUrl').classList.remove('is-error');
   }
 
-  function updatePreview() {
+  let previewTimer = 0;
+  let previewFetchTimer = 0;
+
+  /**
+   * 刷新表单右侧的图标 / 卡片预览
+   * @param {{auto?:boolean}} [opts] auto=true 时才允许探测站点图标（平时只用自定义图标或缓存）
+   */
+  function updatePreview(opts) {
     const name = $('#fName').value.trim() || '站点名称';
-    const desc = $('#fDesc').value.trim() || U.getHost(U.normalizeUrl($('#fUrl').value).url) || '站点描述';
+    const rawUrl = $('#fUrl').value.trim();
+    const normalized = rawUrl ? U.normalizeUrl(rawUrl) : null;
+    const url = normalized && normalized.ok ? normalized.url : '';
+    const desc = $('#fDesc').value.trim() || (url ? U.getHost(url) : '') || '站点描述';
     const iconVal = $('#fIcon').value.trim();
 
     $('#previewName').textContent = name;
@@ -6975,11 +7620,24 @@ body.is-readonly .section-add { display: none !important; }
     box.textContent = '';
     box.style.background = 'transparent';
 
-    const fakeSite = { name: name, url: $('#fUrl').value || 'https://example.com', icon: iconVal };
-    const icon = global.Render.buildIcon(fakeSite);
+    const fakeSite = { name: name, url: url, icon: iconVal };
+    const icon = global.Render.buildIcon(fakeSite, undefined, {
+      auto: !!(opts && opts.auto),
+      cacheOnly: true,
+    });
     box.style.background = icon.style.background;
     while (icon.firstChild) box.appendChild(icon.firstChild);
     if (icon.textContent) box.textContent = icon.textContent;
+  }
+
+  /** 输入时防抖刷新预览；fetchIcon=true 时在停顿后尝试探测站点图标 */
+  function schedulePreview(fetchIcon) {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => updatePreview(), 150);
+    if (fetchIcon) {
+      clearTimeout(previewFetchTimer);
+      previewFetchTimer = setTimeout(() => updatePreview({ auto: true }), 750);
+    }
   }
 
   function readSiteForm() {
@@ -7085,7 +7743,7 @@ body.is-readonly .section-add { display: none !important; }
      从收藏夹挑单个站点：只填入表单，绝不新建分类
      ============================================================ */
 
-  const bmPick = { sites: [], hits: [], fileName: '' };
+  const bmPick = { sites: [], hits: [], fileName: '', format: '' };
   let bmPickTimer = 0;
   const BM_LIST_MAX = 400;
 
@@ -7099,11 +7757,26 @@ body.is-readonly .section-add { display: none !important; }
     input.click();
   }
 
+  /** 读取失败时把原因直接显示在面板里（比一闪而过的 toast 更容易看清怎么选文件） */
+  function showBmFileError(file, msg) {
+    bmPick.sites = [];
+    bmPick.hits = [];
+    bmPick.fileName = (file && file.name) || '';
+    bmPick.format = '';
+    $('#bmSearch').value = '';
+    $('#bmCount').textContent = '';
+    $('#bmList').textContent = '';
+    $('#bmHint').textContent = '已选择「' + (bmPick.fileName || '未命名文件') + '」，但没有读出书签';
+    $('#bmErr').textContent = msg;
+    $('#bmErr').hidden = false;
+    if ($('#bmPickModal').hidden) openModal('bmPickModal');
+  }
+
   async function handleBmFile(file) {
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
-      toast('文件过大（' + U.fileSize(file.size) + '），请确认是否选错了文件。', 'error');
+      showBmFileError(file, '文件过大（' + U.fileSize(file.size) + '），请确认是否选错了文件。');
       return;
     }
 
@@ -7111,28 +7784,35 @@ body.is-readonly .section-add { display: none !important; }
     try {
       text = await U.readFileAsText(file);
     } catch (e) {
-      toast('文件读取失败：' + (e.message || '未知错误'), 'error');
+      showBmFileError(file, '文件读取失败：' + (e.message || '未知错误'));
       return;
     }
 
     if (/<plist/i.test(text.slice(0, 2000))) {
-      toast('这看起来是 Safari 导出的 plist 格式，暂不支持。建议用 Chrome / Edge / Firefox 导入后再导出。', 'error');
+      showBmFileError(
+        file,
+        '这看起来是 Safari 导出的 plist 格式，暂不支持。建议用 Chrome / Edge / Firefox 导入后再导出，或直接选浏览器收藏夹目录下的 Bookmarks 文件。'
+      );
       return;
     }
 
     const res = global.Bookmark.parse(text);
     if (!res.ok) {
-      toast(res.message, 'error');
+      showBmFileError(file, res.message);
       return;
     }
 
     bmPick.sites = res.sites;
     bmPick.hits = [];
     bmPick.fileName = file.name;
+    bmPick.format = res.format || '';
     $('#bmSearch').value = '';
-    $('#bmHint').textContent = '已读取「' + file.name + '」，共 ' + res.sites.length + ' 条书签';
+    $('#bmErr').hidden = true;
+    $('#bmErr').textContent = '';
+    const kind = res.format === 'browser-json' ? '（Chrome / Edge 收藏夹文件）' : '（书签 HTML）';
+    $('#bmHint').textContent = '已读取「' + file.name + '」' + kind + '，共 ' + res.sites.length + ' 条书签';
     renderBmList('');
-    openModal('bmPickModal');
+    if ($('#bmPickModal').hidden) openModal('bmPickModal');
     setTimeout(() => $('#bmSearch').focus(), 80);
   }
 
@@ -7203,9 +7883,17 @@ body.is-readonly .section-add { display: none !important; }
 
     $('#fName').value = String(s.name || '').slice(0, 30);
     $('#fUrl').value = s.url || '';
-    if (s.icon) $('#fIcon').value = s.icon;
+    if (s.icon) {
+      // 书签文件自带的 base64 图标存进本机图标缓存，不塞进表单输入框
+      if (/^data:/i.test(s.icon)) {
+        const seeded = global.Icons && global.Icons.seedFromUrl(s.url, s.icon);
+        if (!seeded) $('#fIcon').value = s.icon;
+      } else {
+        $('#fIcon').value = s.icon;
+      }
+    }
     clearFieldErrors();
-    updatePreview();
+    updatePreview({ auto: true });
 
     // 分类只认已存在的分类，绝不新建；没匹配就保持当前选择不动
     const sel = $('#fCategory');
@@ -7807,18 +8495,23 @@ body.is-readonly .section-add { display: none !important; }
 
     const payload = {
       categories: Array.from(needCats.values()),
-      sites: picked.map((s) => ({
-        name: s.name,
-        url: s.url,
-        path: s.path || [],
-        categoryName: s.categoryName,
-        parentName: s.parentName,
-        icon: s.icon,
-        description: '',
-        tags: Array.isArray(s.tags) ? s.tags : [],
-        source: 'bookmark',
-        createdAt: s.addDate || Date.now(),
-      })),
+      sites: picked.map((s) => {
+        // 书签文件自带的 base64 图标写入本机图标缓存，不把长串塞进站点数据
+        let icon = s.icon || '';
+        if (/^data:/i.test(icon) && global.Icons && global.Icons.seedFromUrl(s.url, icon)) icon = '';
+        return {
+          name: s.name,
+          url: s.url,
+          path: s.path || [],
+          categoryName: s.categoryName,
+          parentName: s.parentName,
+          icon: icon,
+          description: '',
+          tags: Array.isArray(s.tags) ? s.tags : [],
+          source: 'bookmark',
+          createdAt: s.addDate || Date.now(),
+        };
+      }),
     };
 
     // 覆盖模式需要二次确认
@@ -8277,8 +8970,66 @@ body.is-readonly .section-add { display: none !important; }
       });
       global.Render.renderBoard();
       if (e.target.checked) {
-        toast('已开启联网抓取图标。这会让浏览器向站点域名发起请求。', 'warn', { duration: 5000 });
+        toast('已开启自动获取图标：会向站点域名和公共图标服务发起请求。', 'info', { duration: 4000 });
+      } else {
+        toast('已关闭自动获取图标：不再发起新的图标请求，仅显示自定义与书签自带图标。', 'info', { duration: 4000 });
       }
+      const status = $('#iconFetchStatus');
+      if (status && global.Icons) status.textContent = global.Icons.describeCache();
+    });
+
+    // 设置 → 行为：手动补齐缺失图标
+    bind('#btnFetchIcons', 'click', async () => {
+      const btn = $('#btnFetchIcons');
+      if (!btn || btn.disabled) return;
+      if (!global.Store.getSettings().behavior.allowFaviconFetch) {
+        toast('请先打开上方「自动获取站点图标」开关', 'warn');
+        return;
+      }
+      if (global.Store.isReadOnly && global.Store.isReadOnly()) {
+        toast('只读快照模式下不能修改数据', 'warn');
+        return;
+      }
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '获取中…';
+      const status = $('#iconFetchStatus');
+      let res = { total: 0, ok: 0 };
+      try {
+        res = await global.Icons.fetchMissing((p) => {
+          if (p.total && status) status.textContent = '正在获取 ' + p.done + ' / ' + p.total + '（成功 ' + p.ok + '）';
+        });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+      if (status) status.textContent = global.Icons.describeCache();
+      global.Render.renderBoard();
+      if (!res.total) {
+        toast('所有站点都已有图标，无需获取', 'info');
+      } else {
+        toast(
+          '图标获取完成：成功 ' + res.ok + ' / ' + res.total + ' 个域名' + (res.ok < res.total ? '，其余站点没有可用的 favicon' : ''),
+          res.ok ? 'success' : 'info',
+          { duration: 4500 }
+        );
+      }
+    });
+
+    // 设置 → 行为：清除本机图标缓存
+    bind('#btnClearIconCache', 'click', async () => {
+      if (!global.Icons) return;
+      const ok = await confirm(
+        '清除图标缓存',
+        '会清空本机已缓存的所有站点图标（包括从书签文件带入的内置图标）。重新打开或刷新后会按当前设置重新获取。',
+        '清除'
+      );
+      if (!ok) return;
+      global.Icons.clearCache();
+      const status = $('#iconFetchStatus');
+      if (status) status.textContent = global.Icons.describeCache();
+      global.Render.renderBoard();
+      toast('图标缓存已清除', 'success');
     });
 
     bind('#showDesc', 'change', (e) => {
@@ -9030,13 +9781,6 @@ body.is-readonly .section-add { display: none !important; }
 
     /* ---------- 侧栏 ---------- */
     bind('#catList', 'click', (e) => {
-      const addSite = e.target.closest('[data-addsite]');
-      if (addSite) {
-        $('#sidebar').classList.remove('is-open');
-        $('#sidebarMask').hidden = true;
-        openSiteModal(null);
-        return;
-      }
       const more = e.target.closest('[data-more]');
       if (more) {
         e.stopPropagation();
@@ -9178,6 +9922,13 @@ body.is-readonly .section-add { display: none !important; }
     // 从收藏夹挑单个站点：读文件 → 搜索列表 → 回填表单
     bind('#btnPickFromBookmark', 'click', pickFromBookmark);
 
+    // 面板里「重新选择文件」：不关闭面板，直接再弹一次文件选择
+    bind('#btnBmReselect', 'click', () => {
+      const input = $('#bmFileInput');
+      input.value = '';
+      input.click();
+    });
+
     bind('#bmFileInput', 'change', (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -9203,19 +9954,18 @@ body.is-readonly .section-add { display: none !important; }
     });
 
     ['#fName', '#fUrl', '#fDesc', '#fIcon'].forEach((sel) => {
-      $(sel).addEventListener('input', updatePreview);
+      $(sel).addEventListener('input', () => schedulePreview(sel === '#fUrl'));
     });
 
-    // 名称失焦时若为空，自动用域名填充
+    // 名称失焦时若为空，自动用域名填充；同时尝试拉取一次图标用于预览
     bind('#fUrl', 'blur', () => {
       const nameEl = $('#fName');
       if (!nameEl.value.trim()) {
         const n = U.normalizeUrl($('#fUrl').value);
-        if (n.ok) {
-          nameEl.value = U.getHost(n.url);
-          updatePreview();
-        }
+        if (n.ok) nameEl.value = U.getHost(n.url);
       }
+      clearTimeout(previewFetchTimer);
+      updatePreview({ auto: true });
     });
 
     /* ---------- 导入向导 ---------- */

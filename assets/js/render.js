@@ -5,89 +5,16 @@
 (function (global) {
   'use strict';
 
-  const iconCache = Object.create(null); // url -> true/false（图标加载结果）
-
   /* ============================================================
-     图标
+     图标（实现见 icons.js：候选源、回退、按域名缓存）
      ============================================================ */
 
-  /** 生成图标元素：优先本地 → favicon → 服务 → 首字母兜底 */
-  function buildIcon(site, size) {
-    const box = U.el('div', { class: 'card-icon' });
-    const letter = firstLetter(site.name);
-    const bg = U.hashColor(site.name || site.url);
-
-    const candidates = iconCandidates(site);
-
-    if (!candidates.length) {
-      box.style.background = bg;
-      box.textContent = letter;
-      return box;
-    }
-
-    const img = U.el('img', {
-      alt: '',
-      loading: 'lazy',
-      decoding: 'async',
-      referrerpolicy: 'no-referrer',
-    });
-
-    let idx = 0;
-    img.addEventListener('error', () => {
-      idx++;
-      if (idx < candidates.length) {
-        img.src = candidates[idx];
-      } else {
-        // 全部失败 → 首字母兜底
-        box.removeChild(img);
-        box.style.background = bg;
-        box.textContent = letter;
-      }
-    });
-    img.addEventListener('load', () => {
-      box.style.background = 'transparent';
-    });
-
-    img.src = candidates[0];
-    box.appendChild(img);
-    void size;
-    return box;
-  }
-
-  function iconCandidates(site) {
-    const list = [];
-    const settings = global.Store.getSettings();
-    const allowFetch = settings.behavior.allowFaviconFetch;
-
-    // 1. 用户自定义（本地缓存 or 完整地址）
-    if (site.icon) {
-      if (/^(https?:|data:)/i.test(site.icon)) list.push(site.icon);
-      else if (site.icon.indexOf('img:') === 0) list.push(site.icon); // 预留
-    }
-
-    if (!allowFetch) return list;
-
-    // 2. 站点自身 favicon.ico → 3. DuckDuckGo 图标服务 → 4. Google 图标服务
-    //    （按可达性排序：Google 服务在部分网络环境不可达，放到最后兜底）
-    try {
-      const u = new URL(site.url);
-      list.push(u.origin + '/favicon.ico');
-      list.push('https://icons.duckduckgo.com/ip3/' + encodeURIComponent(u.hostname) + '.ico');
-      list.push('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(u.hostname));
-    } catch (e) {
-      /* ignore */
-    }
-    return list;
+  function buildIcon(site, size, opts) {
+    return global.Icons.buildIcon(site, size, opts);
   }
 
   function firstLetter(name) {
-    const s = String(name || '').trim();
-    if (!s) return '?';
-    const ch = s[0];
-    if (/[\u4e00-\u9fa5]/.test(ch)) return ch;
-    if (/[a-zA-Z]/.test(ch)) return ch.toUpperCase();
-    if (/[0-9]/.test(ch)) return ch;
-    return '?';
+    return global.Icons.firstLetter(name);
   }
 
   /* ============================================================
@@ -303,26 +230,6 @@
 
     tree.forEach((node) => renderNode(node, 1));
 
-    // 列表末尾的「添加站点」入口：和分类行同款，随列表滚动；只读快照下不提供
-    if (!readonly) {
-      frag.appendChild(
-        U.el(
-          'div',
-          {
-            class: 'cat-item cat-add',
-            dataset: { addsite: '1' },
-            role: 'button',
-            tabindex: '0',
-            title: '添加站点（默认归入当前选中的分类）',
-          },
-          [
-            U.el('span', { class: 'cat-ico', text: '＋' }),
-            U.el('span', { class: 'cat-name', text: '添加站点' }),
-          ]
-        )
-      );
-    }
-
     list.appendChild(frag);
   }
 
@@ -371,25 +278,30 @@
         section.classList.add('is-nested');
         section.style.setProperty('--depth', String(Math.min(g.depth - 1, 3)));
       }
-      const head = U.el('div', { class: 'section-head', title: '点击折叠 / 展开' }, [
+      // 分类标题后紧跟「添加站点」按钮（只读快照不提供）；分隔线把按钮和折叠箭头推到右侧
+      const headChildren = [
         U.el('div', { class: 'section-title' }, [
           U.el('span', { class: 'cat-ico', text: g.icon || '📁' }),
           g.parentPath ? U.el('span', { class: 'section-path', text: g.parentPath + ' / ' }) : null,
           document.createTextNode(g.name),
         ]),
         U.el('span', { class: 'section-count', text: String(g.sites.length) }),
-        U.el('span', { class: 'section-line' }),
-        U.el('span', { class: 'section-caret', text: '▾' }),
-      ]);
+      ];
       if (!readonly) {
-        head.appendChild(
+        headChildren.push(
           U.el('button', {
             class: 'section-add',
+            type: 'button',
             title: '在此分类下添加站点',
             dataset: { addto: g.id, addname: g.name },
-          }, [U.el('span', { text: '＋ 添加' })])
+          }, [U.el('span', { text: '＋ 添加站点' })])
         );
       }
+      headChildren.push(
+        U.el('span', { class: 'section-line' }),
+        U.el('span', { class: 'section-caret', text: '▾' })
+      );
+      const head = U.el('div', { class: 'section-head', title: '点击折叠 / 展开' }, headChildren);
       section.appendChild(head);
 
       const grid = U.el('div', { class: 'card-grid' });
@@ -693,6 +605,7 @@
     // 行为
     U.$('#showClock').checked = !!s.behavior.showClock;
     U.$('#allowFaviconFetch').checked = !!s.behavior.allowFaviconFetch;
+    if (U.$('#iconFetchStatus') && global.Icons) U.$('#iconFetchStatus').textContent = global.Icons.describeCache();
     U.$('#showDesc').checked = !!s.layout.showDescription;
     if (U.$('#showTags')) U.$('#showTags').checked = s.layout.showTags !== false;
     if (U.$('#bgRotate')) U.$('#bgRotate').checked = !!s.background.rotate.enabled;
