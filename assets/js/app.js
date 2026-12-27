@@ -2279,6 +2279,13 @@
 
     /* ---------- 侧栏 ---------- */
     bind('#catList', 'click', (e) => {
+      const addSite = e.target.closest('[data-addsite]');
+      if (addSite) {
+        $('#sidebar').classList.remove('is-open');
+        $('#sidebarMask').hidden = true;
+        openSiteModal(null);
+        return;
+      }
       const more = e.target.closest('[data-more]');
       if (more) {
         e.stopPropagation();
@@ -2293,15 +2300,6 @@
     });
 
     bind('#btnAddCategory', 'click', () => promptAddCategory(null));
-
-    // 侧栏「添加站点」：与顶栏入口同源，默认归入当前选中的分类
-    bind('#btnSidebarAddSite', 'click', () => {
-      const sb = $('#sidebar');
-      if (sb) sb.classList.remove('is-open');
-      const mask = $('#sidebarMask');
-      if (mask) mask.hidden = true;
-      openSiteModal(null);
-    });
 
     /* ---------- 内容区（事件委托） ---------- */
     const content = $('#content');

@@ -20,6 +20,7 @@
   --text: #16203a;
   --text-2: #4d5875;
   --text-3: #8891a8;
+  --sidebar-text: #2a3450;
 
   --accent: #4c6ef5;
   --accent-soft: rgba(76, 110, 245, 0.12);
@@ -81,6 +82,7 @@
   --text: #eef1f8;
   --text-2: #a7b0c8;
   --text-3: #6f7893;
+  --sidebar-text: #d6dced;
 
   --accent: #6e8cff;
   --accent-soft: rgba(110, 140, 255, 0.16);

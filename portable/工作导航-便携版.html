@@ -34,6 +34,7 @@
   --text: #16203a;
   --text-2: #4d5875;
   --text-3: #8891a8;
+  --sidebar-text: #2a3450;
 
   --accent: #4c6ef5;
   --accent-soft: rgba(76, 110, 245, 0.12);
@@ -95,6 +96,7 @@
   --text: #eef1f8;
   --text-2: #a7b0c8;
   --text-3: #6f7893;
+  --sidebar-text: #d6dced;
 
   --accent: #6e8cff;
   --accent-soft: rgba(110, 140, 255, 0.16);
@@ -360,7 +362,7 @@ button { cursor: pointer; border: none; background: none; }
   padding: 8px 10px;
   margin-bottom: 2px;
   border-radius: var(--r-btn);
-  color: var(--text-2);
+  color: var(--sidebar-text);
   cursor: pointer;
   transition: var(--trans);
   user-select: none;
@@ -384,7 +386,7 @@ button { cursor: pointer; border: none; background: none; }
 }
 .cat-item .cat-count {
   font-size: 11px;
-  opacity: 0.65;
+  opacity: 0.72;
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -401,6 +403,12 @@ button { cursor: pointer; border: none; background: none; }
 /* 「未分类」等虚拟分组的操作入口常驻可见，否则用户找不到 */
 .cat-item .cat-more.is-always { opacity: 0.4; }
 .cat-item:hover .cat-more.is-always { opacity: 0.85; }
+
+/* 列表末尾的「添加站点」入口：与分类行同款，随列表一起滚动 */
+.cat-add { font-weight: 600; }
+.cat-add .cat-ico { color: var(--accent); font-weight: 700; }
+.cat-add:hover { color: var(--accent); }
+.cat-add:hover .cat-ico { color: var(--accent); }
 
 /* 多级分类缩进：--depth 由 JS 按实际层级写入（1 = 二级，最多 3） */
 .cat-item.is-sub { padding-left: calc(26px + var(--depth, 0) * 14px); font-size: 13px; }
@@ -426,7 +434,7 @@ button { cursor: pointer; border: none; background: none; }
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.6px;
-  color: var(--text-3);
+  color: var(--text-2);
   text-transform: uppercase;
 }
 
@@ -1803,7 +1811,7 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 body.is-readonly #btnAddSite,
-body.is-readonly #btnSidebarAddSite,
+body.is-readonly .cat-add,
 body.is-readonly #btnSelectMode,
 body.is-readonly #btnSettings,
 body.is-readonly #btnAddCategory,
@@ -1942,10 +1950,6 @@ body.is-readonly .section-add { display: none !important; }
   <aside class="sidebar" id="sidebar">
     <nav class="cat-list" id="catList"></nav>
     <div class="sidebar-foot">
-      <button class="btn btn-primary btn-block" id="btnSidebarAddSite" title="添加站点（默认归入当前选中的分类）">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-        <span>添加站点</span>
-      </button>
       <button class="btn btn-ghost btn-block" id="btnAddCategory">
         <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         <span>新建分类</span>
@@ -2533,7 +2537,7 @@ body.is-readonly .section-add { display: none !important; }
   /* ---------- 应用版本 ---------- */
   // 单一来源：界面上显示的版本号、文档与发布记录都以这里为准。
   // SCHEMA_VERSION（数据结构版本）是另一套编号，改数据结构才动它。
-  const APP_VERSION = '1.7';
+  const APP_VERSION = '1.8';
   const APP_VERSION_DATE = '2026-12-27';
 
   /* ---------- DOM 简写 ---------- */
@@ -6084,6 +6088,26 @@ body.is-readonly .section-add { display: none !important; }
 
     tree.forEach((node) => renderNode(node, 1));
 
+    // 列表末尾的「添加站点」入口：和分类行同款，随列表滚动；只读快照下不提供
+    if (!readonly) {
+      frag.appendChild(
+        U.el(
+          'div',
+          {
+            class: 'cat-item cat-add',
+            dataset: { addsite: '1' },
+            role: 'button',
+            tabindex: '0',
+            title: '添加站点（默认归入当前选中的分类）',
+          },
+          [
+            U.el('span', { class: 'cat-ico', text: '＋' }),
+            U.el('span', { class: 'cat-name', text: '添加站点' }),
+          ]
+        )
+      );
+    }
+
     list.appendChild(frag);
   }
 
@@ -9006,6 +9030,13 @@ body.is-readonly .section-add { display: none !important; }
 
     /* ---------- 侧栏 ---------- */
     bind('#catList', 'click', (e) => {
+      const addSite = e.target.closest('[data-addsite]');
+      if (addSite) {
+        $('#sidebar').classList.remove('is-open');
+        $('#sidebarMask').hidden = true;
+        openSiteModal(null);
+        return;
+      }
       const more = e.target.closest('[data-more]');
       if (more) {
         e.stopPropagation();
@@ -9020,15 +9051,6 @@ body.is-readonly .section-add { display: none !important; }
     });
 
     bind('#btnAddCategory', 'click', () => promptAddCategory(null));
-
-    // 侧栏「添加站点」：与顶栏入口同源，默认归入当前选中的分类
-    bind('#btnSidebarAddSite', 'click', () => {
-      const sb = $('#sidebar');
-      if (sb) sb.classList.remove('is-open');
-      const mask = $('#sidebarMask');
-      if (mask) mask.hidden = true;
-      openSiteModal(null);
-    });
 
     /* ---------- 内容区（事件委托） ---------- */
     const content = $('#content');

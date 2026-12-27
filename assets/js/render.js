@@ -303,6 +303,26 @@
 
     tree.forEach((node) => renderNode(node, 1));
 
+    // 列表末尾的「添加站点」入口：和分类行同款，随列表滚动；只读快照下不提供
+    if (!readonly) {
+      frag.appendChild(
+        U.el(
+          'div',
+          {
+            class: 'cat-item cat-add',
+            dataset: { addsite: '1' },
+            role: 'button',
+            tabindex: '0',
+            title: '添加站点（默认归入当前选中的分类）',
+          },
+          [
+            U.el('span', { class: 'cat-ico', text: '＋' }),
+            U.el('span', { class: 'cat-name', text: '添加站点' }),
+          ]
+        )
+      );
+    }
+
     list.appendChild(frag);
   }
 

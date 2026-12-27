@@ -1058,7 +1058,7 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
 }
 body.is-readonly #btnAddSite,
-body.is-readonly #btnSidebarAddSite,
+body.is-readonly .cat-add,
 body.is-readonly #btnSelectMode,
 body.is-readonly #btnSettings,
 body.is-readonly #btnAddCategory,
