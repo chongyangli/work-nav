@@ -1260,6 +1260,62 @@
   }
 
   /* ============================================================
+     JSON 备份导入：增量合并 / 覆盖（v1.6）
+     ------------------------------------------------------------
+     选完文件先算一遍「如果合并会怎样」，把数字摆在弹窗里让人选：
+       · 增量合并：只补当前没有的分类与站点，已有站点默认只补空字段
+       · 覆盖导入：沿用旧行为，整份替换（仍走二次确认 + 快照回滚）
+     ============================================================ */
+
+  /** 待确认的 JSON 备份 { norm, fileName } */
+  let pendingJsonImport = null;
+
+  /** 按当前勾选项重算并渲染合并预览数字 */
+  function renderMergePreview() {
+    const box = $('#jsonMergeStats');
+    if (!box || !pendingJsonImport) return;
+    const overwrite = !!($('#mergeOverwrite') && $('#mergeOverwrite').checked);
+    const r = global.Store.previewMerge(pendingJsonImport.norm, { overwriteExisting: overwrite });
+    box.textContent = '';
+    [
+      { n: r.addedSites, l: '新增站点', cls: '' },
+      { n: r.addedCategories, l: '新增分类', cls: '' },
+      { n: r.updatedSites, l: overwrite ? '更新已有站点' : '补充已有站点', cls: '' },
+      { n: r.unchangedSites, l: '已存在·无变化', cls: 'is-muted' },
+    ].forEach((it) => {
+      box.appendChild(
+        U.el('div', { class: 'stat-chip ' + it.cls }, [
+          U.el('div', { class: 'stat-num', text: String(it.n) }),
+          U.el('div', { class: 'stat-label', text: it.l }),
+        ])
+      );
+    });
+  }
+
+  function openJsonImportModal() {
+    const p = pendingJsonImport;
+    if (!p) return;
+    const r = global.Store.previewMerge(p.norm, { overwriteExisting: false });
+    const src = $('#jsonImportSource');
+    if (src) {
+      src.textContent =
+        '文件「' +
+        p.fileName +
+        '」含 ' +
+        r.incomingSites +
+        ' 个站点、' +
+        r.incomingCategories +
+        ' 个分类；当前已有 ' +
+        global.Store.stats().sites +
+        ' 个站点。';
+    }
+    const cb = $('#mergeOverwrite');
+    if (cb) cb.checked = false;
+    renderMergePreview();
+    openModal('jsonImportModal');
+  }
+
+  /* ============================================================
      设置面板事件
      ============================================================ */
 
@@ -1503,8 +1559,14 @@
       }
     });
 
-    // 数据：导入 JSON
-    bind('#btnImportJson', 'click', () => $('#jsonInput').click());
+    // 数据：导入 JSON（先选合并还是覆盖）
+    bind('#btnImportJson', 'click', () => {
+      if (global.Store.isReadOnly()) {
+        toast('当前页面是只读快照，不能导入数据', 'warn');
+        return;
+      }
+      $('#jsonInput').click();
+    });
 
     bind('#jsonInput', 'change', async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -1520,16 +1582,71 @@
         return;
       }
 
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        toast('这不是有效的备份文件：内容不是对象', 'error', { duration: 5000 });
+        return;
+      }
+
       const norm = global.Storage.normalize(raw);
+      if (!norm.data.sites.length && !norm.data.categories.length) {
+        toast('备份里没有站点或分类数据，请确认文件是否正确', 'warn', { duration: 5000 });
+        return;
+      }
+
+      pendingJsonImport = { norm, fileName: file.name || '备份.json' };
+      openJsonImportModal();
+    });
+
+    // 切换「用备份内容更新已有站点」时重算预览
+    bind('#mergeOverwrite', 'change', renderMergePreview);
+
+    // 增量合并
+    bind('#jsonMergeBtn', 'click', () => {
+      if (!pendingJsonImport) return;
+      const overwrite = !!($('#mergeOverwrite') && $('#mergeOverwrite').checked);
+      const res = global.Store.mergeImport(pendingJsonImport.norm, { overwriteExisting: overwrite });
+      pendingJsonImport = null;
+      closeModal('jsonImportModal');
+      if (!res.ok) {
+        toast(res.message || '合并导入失败', 'error');
+        return;
+      }
+
+      global.Render.renderSettings();
+      global.Render.renderAll();
+
+      const parts = [];
+      if (res.addedSites) parts.push('新增 ' + res.addedSites + ' 个站点');
+      if (res.addedCategories) parts.push('新增 ' + res.addedCategories + ' 个分类');
+      if (res.updatedSites) parts.push('更新 ' + res.updatedSites + ' 个已有站点');
+      if (parts.length) {
+        toast(
+          '已合并导入：' +
+            parts.join('，') +
+            (res.unchangedSites ? '；另外 ' + res.unchangedSites + ' 个站点已存在' : ''),
+          'success',
+          { duration: 5000 }
+        );
+      } else {
+        toast('没有新内容可合并：' + res.unchangedSites + ' 个站点均已存在', 'info', { duration: 4500 });
+      }
+    });
+
+    // 覆盖导入（沿用旧的整份替换，仍做二次确认）
+    bind('#jsonReplaceBtn', 'click', async () => {
+      if (!pendingJsonImport) return;
+      const norm = pendingJsonImport.norm;
+      closeModal('jsonImportModal');
       const ok = await confirm(
-        '导入备份',
+        '覆盖导入',
         '将用备份中的数据替换当前全部内容：' +
           norm.data.sites.length +
           ' 个站点、' +
           norm.data.categories.length +
           ' 个分类。当前数据会被覆盖（可用「回滚」尝试恢复）。',
-        '确认导入'
+        '确认覆盖'
       );
+      pendingJsonImport = null;
       if (!ok) return;
 
       global.Store.replaceAll(norm.data, 'data:import-json');

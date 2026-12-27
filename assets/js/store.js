@@ -784,6 +784,265 @@
   }
 
   /* ============================================================
+     JSON 增量合并（v1.6）
+     ------------------------------------------------------------
+     与「覆盖导入」相对：保留当前数据，把备份里多出来的内容补进来。
+       · 分类按「完整路径」匹配，同名但不同层级的分类不会混在一起
+       · 站点按 U.urlKey 匹配（与书签导入同一套判重规则）
+       · 已有站点默认只补本地为空的字段；可选「以备份为准」覆盖展示信息
+       · 访问次数取较大值、创建时间取较早值、置顶/排序保持本地不变
+         → 同一份备份反复导入，结果不变（幂等），不会重复计数
+       · 外观与偏好设置、回收站不参与合并
+     ============================================================ */
+
+  const MERGE_SEP = '\u0001';
+
+  function normalizeIncomingData(incoming) {
+    let raw = incoming;
+    // 兼容直接传 Storage.normalize() 的返回值 / Storage.load() 的返回值
+    if (
+      raw &&
+      raw.data &&
+      typeof raw.data === 'object' &&
+      !Array.isArray(raw.sites) &&
+      !Array.isArray(raw.categories)
+    ) {
+      raw = raw.data;
+    }
+    return global.Storage.normalize(raw).data;
+  }
+
+  /**
+   * 把 incoming（已规范化）合并进 work，直接修改 work.categories / work.sites
+   * @param {object} work 被修改的数据对象
+   * @param {object} incoming Storage.normalize().data 形态的备份数据
+   * @param {object} opts { overwriteExisting: boolean }
+   */
+  function mergeInto(work, incoming, opts) {
+    const overwrite = !!(opts && opts.overwriteExisting);
+    const MAX_DEPTH = (global.Storage && global.Storage.MAX_CATEGORY_DEPTH) || 6;
+    const now = Date.now();
+    const catList = work.categories;
+    const siteList = work.sites;
+
+    const result = {
+      incomingSites: incoming.sites.length,
+      incomingCategories: incoming.categories.length,
+      addedSites: 0,
+      updatedSites: 0,
+      unchangedSites: 0,
+      duplicateSites: 0,
+      failedSites: 0,
+      addedCategories: 0,
+      updatedCategories: 0,
+      matchedCategories: 0,
+      totalSitesAfter: 0,
+      totalCategoriesAfter: 0,
+    };
+
+    /* ---------- 分类：路径 → 本地 id ---------- */
+    const localById = new Map(catList.map((c) => [c.id, c]));
+
+    /** 沿 parentId 向上取路径名数组（带环保护，最长 MAX_DEPTH 层） */
+    function pathOf(cat, byId) {
+      const names = [];
+      const seen = new Set();
+      let cur = cat;
+      while (cur && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        const n = String(cur.name || '').trim();
+        if (n) names.unshift(n);
+        cur = cur.parentId ? byId.get(cur.parentId) : null;
+      }
+      return names.slice(-MAX_DEPTH);
+    }
+
+    const localByPath = new Map();
+    catList.forEach((c) => {
+      const p = pathOf(c, localById);
+      if (p.length) localByPath.set(p.join(MERGE_SEP), c.id);
+    });
+
+    let catOrder = catList.reduce((m, c) => Math.max(m, Number(c.order) || 0), 0);
+
+    const incomingById = new Map(incoming.categories.map((c) => [c.id, c]));
+    const incomingPathById = new Map();
+    incoming.categories.forEach((c) => {
+      const p = pathOf(c, incomingById);
+      if (p.length) incomingPathById.set(c.id, p);
+    });
+
+    // 浅层优先：保证父分类先于子分类处理
+    const incomingCats = incoming.categories
+      .filter((c) => incomingPathById.has(c.id))
+      .sort((a, b) => incomingPathById.get(a.id).length - incomingPathById.get(b.id).length);
+
+    const incomingCatLocalId = new Map(); // 备份里的分类 id → 本地分类 id
+
+    incomingCats.forEach((ic) => {
+      const names = incomingPathById.get(ic.id);
+      const key = names.join(MERGE_SEP);
+      const hitId = localByPath.get(key);
+
+      if (hitId) {
+        result.matchedCategories++;
+        incomingCatLocalId.set(ic.id, hitId);
+        // 本地分类没有图标时用备份补上；开启覆盖时以备份为准
+        const local = localById.get(hitId);
+        if (local && ic.icon && local.icon !== ic.icon && (!local.icon || overwrite)) {
+          local.icon = ic.icon;
+          result.updatedCategories++;
+        }
+        return;
+      }
+
+      const parentId =
+        names.length > 1 ? localByPath.get(names.slice(0, -1).join(MERGE_SEP)) || null : null;
+      catOrder += 100;
+      const cat = {
+        id: U.uid('cat'),
+        name: names[names.length - 1].slice(0, 40),
+        parentId: parentId,
+        icon: String(ic.icon || ''),
+        order: catOrder,
+        collapsed: false,
+        createdAt: Number(ic.createdAt) || now,
+      };
+      catList.push(cat);
+      localById.set(cat.id, cat);
+      localByPath.set(key, cat.id);
+      incomingCatLocalId.set(ic.id, cat.id);
+      result.addedCategories++;
+    });
+
+    /* ---------- 站点：urlKey → 本地记录 ---------- */
+    const siteByKey = new Map();
+    siteList.forEach((s) => {
+      const k = U.urlKey(s.url);
+      if (k && !siteByKey.has(k)) siteByKey.set(k, s);
+    });
+    let siteOrder = siteList.reduce((m, s) => Math.max(m, Number(s.order) || 0), 0);
+
+    /** 已有站点合并字段；返回是否有改动 */
+    function mergeExistingSite(existing, inc, targetCatId) {
+      let changed = false;
+      // 数组按内容比较：否则 tags 换了引用但内容相同也会被算作「有更新」
+      const same = (a, b) => {
+        if (a === b) return true;
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
+      };
+      const set = (k, v) => {
+        if (same(existing[k], v)) return;
+        existing[k] = v;
+        changed = true;
+      };
+
+      // 1. 本地缺失的字段用备份补上
+      if (!existing.description && inc.description) set('description', inc.description);
+      if (!existing.icon && inc.icon) set('icon', inc.icon);
+      if ((!existing.tags || !existing.tags.length) && inc.tags && inc.tags.length) {
+        set('tags', inc.tags.slice(0, 12));
+      }
+      const catValid = existing.categoryId && localById.has(existing.categoryId);
+      if (!catValid && targetCatId) set('categoryId', targetCatId);
+
+      // 2. 可选：以备份内容覆盖展示信息（备份为空时不擦掉本地内容）
+      if (overwrite) {
+        if (inc.name) set('name', inc.name);
+        if (inc.description) set('description', inc.description);
+        if (inc.icon) set('icon', inc.icon);
+        if (inc.tags && inc.tags.length) set('tags', inc.tags.slice(0, 12));
+        if (targetCatId) set('categoryId', targetCatId);
+      }
+
+      // 3. 统计字段幂等合成：取较大值 / 较早时间，重复导入不会翻倍
+      const incClicks = Number(inc.clickCount) || 0;
+      if (incClicks > (Number(existing.clickCount) || 0)) set('clickCount', incClicks);
+      const incLast = Number(inc.lastClickAt) || 0;
+      if (incLast > (Number(existing.lastClickAt) || 0)) set('lastClickAt', incLast);
+      const incCreated = Number(inc.createdAt) || 0;
+      if (incCreated && (!existing.createdAt || incCreated < existing.createdAt)) {
+        set('createdAt', incCreated);
+      }
+      return changed;
+    }
+
+    const seenIncoming = new Set();
+
+    incoming.sites.forEach((inc) => {
+      const key = U.urlKey(inc.url);
+      if (!key) {
+        result.failedSites++;
+        return;
+      }
+      // 备份内部重复（同一地址出现多次）只取第一条
+      if (seenIncoming.has(key)) {
+        result.duplicateSites++;
+        return;
+      }
+      seenIncoming.add(key);
+
+      const targetCatId = (inc.categoryId && incomingCatLocalId.get(inc.categoryId)) || '';
+
+      const existing = siteByKey.get(key);
+      if (existing) {
+        if (mergeExistingSite(existing, inc, targetCatId)) result.updatedSites++;
+        else result.unchangedSites++;
+        return;
+      }
+
+      siteOrder += 100;
+      const site = {
+        id: U.uid('s'),
+        name: String(inc.name || '').trim().slice(0, 60) || U.getHost(inc.url) || '未命名',
+        url: inc.url,
+        categoryId: targetCatId,
+        description: String(inc.description || '').slice(0, 120),
+        icon: String(inc.icon || ''),
+        tags: Array.isArray(inc.tags) ? inc.tags.slice(0, 12) : [],
+        // 新站点保留备份里的置顶 / 访问次数 / 打开方式等状态
+        pinned: !!inc.pinned,
+        openIn: ['default', 'new', 'self'].indexOf(inc.openIn) >= 0 ? inc.openIn : 'default',
+        order: siteOrder,
+        source: ['manual', 'bookmark', 'json'].indexOf(inc.source) >= 0 ? inc.source : 'json',
+        createdAt: Number(inc.createdAt) || now,
+        lastClickAt: Number(inc.lastClickAt) || 0,
+        clickCount: Number(inc.clickCount) || 0,
+      };
+      siteList.push(site);
+      siteByKey.set(key, site);
+      result.addedSites++;
+    });
+
+    result.totalSitesAfter = siteList.length;
+    result.totalCategoriesAfter = catList.length;
+    return result;
+  }
+
+  /**
+   * 预览增量合并结果（不改动真实数据，供导入弹窗展示）
+   */
+  function previewMerge(incoming, opts) {
+    const inc = normalizeIncomingData(incoming);
+    const work = JSON.parse(JSON.stringify(state.data));
+    return mergeInto(work, inc, opts || {});
+  }
+
+  /**
+   * 增量合并导入：保留当前数据，把备份里多出来的分类和站点补进来
+   * @returns {{ok:boolean, message?:string} & ReturnType<typeof mergeInto>}
+   */
+  function mergeImport(incoming, opts) {
+    opts = opts || {};
+    if (isReadOnly()) return { ok: false, message: '当前页面是只读快照，不能导入数据' };
+    const inc = normalizeIncomingData(incoming);
+    const res = commit((d) => mergeInto(d, inc, opts), 'data:merge', { noSnapshot: !!opts.noSnapshot });
+    return Object.assign({ ok: true }, res);
+  }
+
+  /* ============================================================
      设置
      ============================================================ */
 
@@ -990,6 +1249,8 @@
     emptyTrash,
     // 批量
     bulkImport,
+    mergeImport,
+    previewMerge,
     // 设置
     updateSettings,
     updateBackground,

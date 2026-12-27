@@ -581,6 +581,30 @@
   <button class="is-danger" data-act="delete">删除</button>
 </div>
 
+<!-- ===== 导入 JSON：增量合并 / 覆盖 ===== -->
+<div class="modal" hidden id="jsonImportModal">
+  <div class="modal-mask" data-close></div>
+  <div class="modal-panel modal-sm">
+    <div class="modal-head"><h3>导入 JSON 备份</h3></div>
+    <div class="modal-body is-stack">
+      <p class="confirm-text merge-src" id="jsonImportSource"></p>
+      <div class="stat-mini merge-stats" id="jsonMergeStats"></div>
+      <label class="merge-opt">
+        <input id="mergeOverwrite" type="checkbox">
+        <span>用备份内容更新已有站点（名称、描述、标签、图标、分类）</span>
+      </label>
+      <p class="note-sub">「增量合并」只补充当前没有的分类与站点：已有站点默认只补空字段，不覆盖本地内容；访问次数取较大值，置顶、排序、外观与偏好设置保持不变。重复导入同一份备份不会产生重复数据。「覆盖导入」会用备份替换当前全部数据。</p>
+    </div>
+    <div class="modal-foot">
+      <div class="foot-right">
+        <button class="btn btn-outline" data-close>取消</button>
+        <button class="btn btn-outline" id="jsonReplaceBtn">覆盖导入</button>
+        <button class="btn btn-primary" id="jsonMergeBtn">增量合并</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ===== 确认对话框 ===== -->
 <div class="modal" hidden id="confirmModal">
   <div class="modal-mask" data-close></div>

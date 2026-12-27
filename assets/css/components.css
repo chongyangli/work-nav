@@ -896,6 +896,28 @@ input[type="range"]::-moz-range-thumb {
 /* ---------- 确认对话框 ---------- */
 .confirm-text { font-size: 13.5px; color: var(--text-2); line-height: 1.65; }
 
+/* ---------- JSON 增量合并弹窗 ---------- */
+.merge-src { margin: 0 0 12px; }
+.merge-stats { margin-bottom: 4px; }
+.merge-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 2px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.merge-opt input {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex: none;
+}
+
 /* ---------- 移动端微调 ---------- */
 @media (max-width: 767px) {
   .modal { padding: 0; align-items: flex-end; }
