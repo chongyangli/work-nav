@@ -678,6 +678,8 @@
   let treeRows = [];
   /** 站点下标 → 复选框，便于父级勾选时同步子项 */
   let siteBoxes = new Map();
+  /** 应用初始化完成后才允许接收浏览器扩展推送（见 boot 末尾） */
+  let appReady = false;
 
   function pathKeyOf(names) {
     return (names || []).join(SEP);
@@ -791,8 +793,18 @@
       return;
     }
 
+    // 书签文件解析结果与扩展推送的数据共用同一套预览 / 勾选流程
+    applyParsedImport(res, file.name);
+  }
+
+  /**
+   * 把已整理好的导入结构（与 Bookmark.parse() 返回结构一致）载入导入向导第 2 步
+   * @param {object} res { categories, sites, stats }
+   * @param {string} label 来源说明（文件名 / 扩展名称）
+   */
+  function applyParsedImport(res, label) {
     importer.parsed = res;
-    importer.fileName = file.name;
+    importer.fileName = label || '';
     importer.tree = buildImportTree(res);
 
     // 默认全部选中；一级目录展开、二级及更深折叠（书签可能上千条，全展开太卡）
@@ -1104,6 +1116,147 @@
 
     importer.step = 3;
     $('#btnImportNext').textContent = '完成';
+  }
+
+  /* ============================================================
+     浏览器扩展入口（v1.5）：直读收藏夹 → 导入预览
+     ------------------------------------------------------------
+     扩展侧（extension/popup.js）通过 chrome.scripting.executeScript
+     在页面主世界调用 window.WorkNav.receiveBookmarkImport(payload, meta)。
+     这里不信任外部输入：重新校验形状、规范化 URL、判重、裁剪层级。
+     ============================================================ */
+
+  /**
+   * 清洗扩展推送的数据，整理成导入向导要的结构
+   * @returns {{ok:boolean, message?:string, res?:object}}
+   */
+  function sanitizeExtensionParsed(raw) {
+    if (!raw || typeof raw !== 'object') return { ok: false, message: '扩展发送的数据格式不正确' };
+    const rawSites = Array.isArray(raw.sites) ? raw.sites : [];
+    if (rawSites.length > 20000) return { ok: false, message: '书签数量过多（上限 20000 条），请分批导入' };
+
+    const sites = [];
+    const seen = new Set();
+    let dropped = 0;
+
+    rawSites.forEach((s) => {
+      if (!s || typeof s !== 'object') {
+        dropped++;
+        return;
+      }
+      const n = U.normalizeUrl(String(s.url || '').trim());
+      if (!n.ok) {
+        dropped++;
+        return;
+      }
+      const key = U.urlKey(n.url);
+      if (seen.has(key)) {
+        dropped++;
+        return;
+      }
+      seen.add(key);
+
+      const path = [];
+      (Array.isArray(s.path) ? s.path.slice(0, 6) : []).forEach((p) => {
+        const v = String(p == null ? '' : p).trim().slice(0, 40);
+        if (v && path.length < 6) path.push(v);
+      });
+
+      sites.push({
+        name: String(s.name || '').trim().slice(0, 60) || U.getHost(n.url) || '未命名',
+        url: n.url,
+        path: path,
+        categoryName: path.length ? path[path.length - 1] : '',
+        parentName: path.length > 1 ? path[path.length - 2] : '',
+        icon: '',
+        tags: Array.isArray(s.tags) ? s.tags.map((t) => String(t).slice(0, 20)).slice(0, 12) : [],
+        addDate: Number(s.addDate) || 0,
+      });
+    });
+
+    if (!sites.length) return { ok: false, message: '扩展没有提供有效的 http(s) 站点' };
+
+    // 分类：先收扩展列出的文件夹（空文件夹也保留），再按站点路径补齐祖先
+    const catMap = new Map();
+    const order = [];
+    function addPath(path) {
+      for (let d = 1; d <= path.length; d++) {
+        const sub = path.slice(0, d);
+        const k = pathKeyOf(sub);
+        if (catMap.has(k)) continue;
+        catMap.set(k, { name: sub[d - 1], icon: '', path: sub, depth: d, count: 0, direct: 0, samples: [] });
+        order.push(k);
+      }
+    }
+
+    (Array.isArray(raw.categories) ? raw.categories : []).slice(0, 500).forEach((c) => {
+      const path = [];
+      (c && Array.isArray(c.path) ? c.path.slice(0, 6) : []).forEach((p) => {
+        const v = String(p == null ? '' : p).trim().slice(0, 40);
+        if (v && path.length < 6) path.push(v);
+      });
+      if (path.length) addPath(path);
+    });
+
+    sites.forEach((s) => {
+      addPath(s.path);
+      for (let d = s.path.length; d > 0; d--) {
+        const c = catMap.get(pathKeyOf(s.path.slice(0, d)));
+        if (!c) continue;
+        c.count++;
+        if (d === s.path.length) {
+          c.direct++;
+          if (c.samples.length < 3) c.samples.push(s.name);
+        }
+      }
+    });
+
+    const categories = order.map((k) => catMap.get(k));
+    const maxDepth = categories.reduce((m, c) => Math.max(m, c.depth), 0);
+    const extSkipped = Number(raw.stats && raw.stats.skipped) || 0;
+
+    return {
+      ok: true,
+      res: {
+        ok: true,
+        categories: categories,
+        sites: sites,
+        stats: {
+          sites: sites.length,
+          categories: categories.length,
+          topCategories: categories.filter((c) => c.depth === 1).length,
+          maxDepth: maxDepth || 0,
+          skipped: Math.max(0, extSkipped) + dropped,
+        },
+      },
+    };
+  }
+
+  /**
+   * 接收扩展推送的收藏夹数据，打开导入向导并直接停在预览步骤
+   * 返回 { ok, sites, categories, message }；未初始化完成时返回 { ok:false, pending:true }
+   */
+  function receiveBookmarkImport(raw, meta) {
+    if (!appReady) return { ok: false, pending: true };
+    if (global.Store.isReadOnly() || global.__NAV_SNAPSHOT__) {
+      return { ok: false, message: '当前页面是只读快照，不能导入数据。请打开正式的工作导航页面。' };
+    }
+
+    const clean = sanitizeExtensionParsed(raw);
+    if (!clean.ok) return { ok: false, message: clean.message };
+
+    openImport();
+    applyParsedImport(clean.res, (meta && meta.label) || '浏览器收藏夹（扩展）');
+    toast('已从浏览器收藏夹读取 ' + clean.res.sites.length + ' 个站点，请确认后导入', 'info', {
+      duration: 4500,
+    });
+
+    return {
+      ok: true,
+      sites: clean.res.sites.length,
+      categories: clean.res.stats.categories,
+      message: '已载入导入预览',
+    };
   }
 
   /* ============================================================
@@ -2494,6 +2647,9 @@
 
     // 9. 离线缓存（http/https 正式部署时生效，静默失败）
     registerServiceWorker();
+
+    // 10. 就绪标记：扩展的推送请求在初始化完成前会返回 pending，由扩展侧稍后重试
+    appReady = true;
   }
 
   if (document.readyState === 'loading') {
@@ -2503,5 +2659,11 @@
   }
 
   // 暴露给控制台调试
-  global.Nav = { toast, confirm, openSiteModal, openImport, closeModal };
+  global.Nav = { toast, confirm, openSiteModal, openImport, closeModal, receiveBookmarkImport };
+
+  // 浏览器扩展（extension/）通过 chrome.scripting 在页面主世界调用这里的入口
+  global.WorkNav = {
+    version: global.U.APP_VERSION,
+    receiveBookmarkImport,
+  };
 })(window);

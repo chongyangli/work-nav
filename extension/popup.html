@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工作导航 · 书签助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img class="logo" src="icons/icon48.png" width="32" height="32" alt="">
+        <div class="brand-text">
+          <h1>工作导航 · 书签助手</h1>
+          <p class="ver" id="verLine">直读浏览器收藏夹</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="btnRefresh" type="button" title="重新读取收藏夹" aria-label="重新读取收藏夹">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+    </header>
+
+    <section class="summary" aria-label="收藏夹概览">
+      <div class="stat">
+        <b id="statSites">–</b>
+        <span>可导入站点</span>
+      </div>
+      <div class="stat">
+        <b id="statCats">–</b>
+        <span>文件夹</span>
+      </div>
+      <div class="stat is-muted">
+        <b id="statSkipped">–</b>
+        <span>已跳过</span>
+      </div>
+    </section>
+
+    <p class="err" id="errBox" hidden></p>
+
+    <section class="folders" id="foldersWrap" hidden>
+      <div class="section-head">
+        <span>收藏夹概览</span>
+        <span class="muted" id="foldersMeta"></span>
+      </div>
+      <ul class="folder-list" id="folderList"></ul>
+      <p class="skip-note" id="skipNote" hidden></p>
+    </section>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btnSend" type="button">在工作导航中预览并导入</button>
+      <div class="row">
+        <button class="btn btn-ghost" id="btnOpen" type="button">打开工作导航</button>
+        <button class="btn btn-ghost" id="btnSettings" type="button">目标地址</button>
+      </div>
+    </div>
+
+    <section class="settings" id="settingsBox" hidden>
+      <label class="field-label" for="appUrlInput">工作导航页面地址</label>
+      <input class="text-input" id="appUrlInput" type="url" spellcheck="false" autocomplete="off"
+             placeholder="https://chongyangli.github.io/work-nav/">
+      <p class="hint">默认是 GitHub Pages 在线版；也可以填自己部署的地址或本地服务（如 http://127.0.0.1:8899/）。不含 http(s):// 的地址不会被接受。</p>
+      <p class="hint is-err" id="settingsHint" hidden></p>
+      <div class="row">
+        <button class="btn btn-outline" id="btnSaveUrl" type="button">保存地址</button>
+        <button class="btn btn-ghost" id="btnResetUrl" type="button">恢复默认</button>
+      </div>
+    </section>
+
+    <p class="msg" id="msgBox" hidden></p>
+
+    <footer class="foot">
+      <span class="target">目标页面：<b id="targetLabel">–</b></span>
+      <span class="privacy">只读取本机收藏夹，数据不会上传到任何服务器。</span>
+    </footer>
+  </div>
+
+  <script src="bookmark-tree.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

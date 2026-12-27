@@ -247,6 +247,7 @@
           <p class="drop-sub">支持 Chrome / Edge / Firefox / 360 导出的书签文件</p>
           <input accept=".html,.htm,text/html" hidden id="fileInput" type="file">
         </div>
+        <p class="note-sub">已安装「书签助手」浏览器扩展？点浏览器工具栏的扩展图标，可直接读取当前收藏夹并发送到本页，无需导出文件。<a href="https://github.com/chongyangli/work-nav/tree/main/extension" target="_blank" rel="noopener" style="color: var(--accent)">查看安装方法</a></p>
         <details class="howto">
           <summary>各浏览器如何导出书签？</summary>
           <table class="mini-table">
@@ -538,6 +539,11 @@
           <div class="setting-title">导出为浏览器书签</div>
           <p class="note-sub">生成标准「书签 HTML 文件」：分类树还原为嵌套文件夹，标签写入 TAGS 属性。可直接导入 Chrome / Edge / Firefox，也能再次导入本工具，方便迁移与多端使用。</p>
           <button class="btn btn-outline btn-block" id="btnExportBookmarks">导出书签 HTML</button>
+        </div>
+        <div class="setting-group">
+          <div class="setting-title">直读浏览器收藏夹（扩展）</div>
+          <p class="note-sub">安装「书签助手」扩展后，点扩展图标就能读取当前浏览器的收藏夹并直接发送到本页预览导入，省去「导出书签文件 → 选择文件」两步。支持 Chrome / Edge。</p>
+          <a class="btn btn-outline btn-block" href="https://github.com/chongyangli/work-nav/tree/main/extension" target="_blank" rel="noopener">查看安装说明</a>
         </div>
         <div class="setting-group">
           <div class="setting-title">分享给同事（只读快照）</div>
