@@ -188,8 +188,7 @@ button { cursor: pointer; border: none; background: none; }
   outline-offset: 2px;
   border-radius: 4px;
 }
-</style>
-<style>
+
 /* ===== layout.css ===== */
 /* ============================================================
    layout.css — 背景层 / 顶栏 / 侧栏 / 内容区 / 卡片网格
@@ -742,8 +741,7 @@ button { cursor: pointer; border: none; background: none; }
   .empty-actions { flex-direction: column; }
   .empty-actions .btn { width: 100%; }
 }
-</style>
-<style>
+
 /* ===== components.css ===== */
 /* ============================================================
    components.css — 按钮 / 表单 / 弹窗 / 抽屉 / 其他组件
@@ -2382,6 +2380,11 @@ body.is-readonly .section-add { display: none !important; }
           <p class="note-sub" id="rollbackHint"></p>
         </div>
         <div class="setting-group">
+          <div class="setting-title">导出为浏览器书签</div>
+          <p class="note-sub">生成标准「书签 HTML 文件」：分类树还原为嵌套文件夹，标签写入 TAGS 属性。可直接导入 Chrome / Edge / Firefox，也能再次导入本工具，方便迁移与多端使用。</p>
+          <button class="btn btn-outline btn-block" id="btnExportBookmarks">导出书签 HTML</button>
+        </div>
+        <div class="setting-group">
           <div class="setting-title">分享给同事（只读快照）</div>
           <p class="note-sub">把当前的站点数据烤进一个独立的 HTML 文件，别人打开就能看，但改不了。适合发到群里或放进共享盘。</p>
           <button class="btn btn-primary btn-block" id="btnSnapshot">导出只读快照 HTML</button>
@@ -2473,8 +2476,8 @@ body.is-readonly .section-add { display: none !important; }
   /* ---------- 应用版本 ---------- */
   // 单一来源：界面上显示的版本号、文档与发布记录都以这里为准。
   // SCHEMA_VERSION（数据结构版本）是另一套编号，改数据结构才动它。
-  const APP_VERSION = '1.3';
-  const APP_VERSION_DATE = '2026-10-24';
+  const APP_VERSION = '1.4';
+  const APP_VERSION_DATE = '2026-12-27';
 
   /* ---------- DOM 简写 ---------- */
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -2785,8 +2788,7 @@ body.is-readonly .section-add { display: none !important; }
     fileSize,
   };
 })(window);
-</script>
-<script>
+
 /* ===== storage.js ===== */
 /* ============================================================
    storage.js — localStorage + IndexedDB 封装
@@ -3358,8 +3360,7 @@ body.is-readonly .section-add { display: none !important; }
     _tx: tx,
   };
 })(window);
-</script>
-<script>
+
 /* ===== store.js ===== */
 /* ============================================================
    store.js — 状态管理（单一数据源 + 订阅刷新）
@@ -4370,8 +4371,7 @@ body.is-readonly .section-add { display: none !important; }
     exportData,
   };
 })(window);
-</script>
-<script>
+
 /* ===== pinyin.js ===== */
 /* ============================================================
    pinyin.js — 汉字 → 拼音首字母映射
@@ -4482,8 +4482,7 @@ body.is-readonly .section-add { display: none !important; }
     _build: buildMap,
   };
 })(window);
-</script>
-<script>
+
 /* ===== background.js ===== */
 /* ============================================================
    background.js — 背景系统
@@ -5026,8 +5025,7 @@ body.is-readonly .section-add { display: none !important; }
     MAX_INPUT_BYTES,
   };
 })(window);
-</script>
-<script>
+
 /* ===== bookmark.js ===== */
 /* ============================================================
    bookmark.js — 浏览器书签 HTML 解析
@@ -5043,6 +5041,7 @@ body.is-readonly .section-add { display: none !important; }
 
    分层规则：完整保留书签文件夹的目录层级（最多 MAX_DEPTH 层），
             浏览器自带的根容器（收藏夹栏 / 其他书签 …）不计入层级。
+   反向能力：toHtml() 把分类树还原成同格式书签文件，可与浏览器双向互通。
    ============================================================ */
 (function (global) {
   'use strict';
@@ -5105,10 +5104,11 @@ body.is-readonly .section-add { display: none !important; }
     }
 
     const catRecords = []; // { name, path:[names], icon }
-    const sites = []; // { name, url, path:[names], categoryName, parentName, icon, addDate }
-    const seenUrl = new Set(); // 按剥离追踪参数后的规范化地址去重
-    const seenRaw = new Set();
-    const seenBase = new Set(); // 带查询串时，再记录一份「裸路径」用于兜底判重
+    const sites = []; // { name, url, path:[names], categoryName, parentName, icon, tags, addDate }
+    // 判重只看 U.urlKey：协议无关、去尾斜杠、去 www、剥离 utm_*/spm 追踪参数。
+    // 注意不能把查询串整个丢掉——Grafana 面板 ?viewPanel=、Jira 过滤器 ?jql=、
+    // 门户 ?app= 这类页面只靠 query 区分，按裸路径判重会把它们全部误杀。
+    const seenUrl = new Set();
     let skipped = 0;
     let maxDepth = 0;
 
@@ -5211,32 +5211,12 @@ body.is-readonly .section-add { display: none !important; }
         skipped++;
         return;
       }
-      const key = U.urlKey(n.url); // 已剥离 utm_* / spm 等追踪参数
+      const key = U.urlKey(n.url); // 已剥离 utm_* / spm 等追踪参数，保留其余 query
       if (seenUrl.has(key)) {
         skipped++;
         return;
       }
-      // 兜底：如果两条书签只差一个无意义的追踪后缀，也算重复
-      const rawKey = n.url.replace(/\/+$/, '');
-      if (seenRaw.has(rawKey)) {
-        skipped++;
-        return;
-      }
-      let base = '';
-      try {
-        const u = new URL(n.url);
-        base = u.origin + u.pathname.replace(/\/+$/, '');
-      } catch (e) {
-        base = '';
-      }
-      if (base && seenBase.has(base)) {
-        skipped++;
-        return;
-      }
-
       seenUrl.add(key);
-      seenRaw.add(rawKey);
-      if (base) seenBase.add(base);
 
       const addDate = Number(aEl.getAttribute('add_date') || aEl.getAttribute('ADD_DATE') || 0);
       const icon = aEl.getAttribute('icon') || aEl.getAttribute('ICON') || '';
@@ -5251,8 +5231,23 @@ body.is-readonly .section-add { display: none !important; }
         parentName: names.length > 1 ? names[names.length - 2] : '',
         // 内置 base64 图标体积较大，默认不保存；仅当很短时保留
         icon: icon && icon.length < 20000 && !/^data:/i.test(icon) ? icon : '',
+        tags: parseTagsAttr(aEl),
         addDate: addDate ? addDate * 1000 : 0,
       });
+    }
+
+    /** 解析 TAGS 属性（Firefox 导出格式：TAGS="内网,常用"），供往返导出保留标签 */
+    function parseTagsAttr(aEl) {
+      const raw = aEl.getAttribute('tags') || aEl.getAttribute('TAGS') || '';
+      if (!raw) return [];
+      const out = [];
+      String(raw)
+        .split(/[,，]/)
+        .forEach((t) => {
+          const v = cleanText(t).slice(0, 20);
+          if (v && out.indexOf(v) < 0 && out.length < 12) out.push(v);
+        });
+      return out;
     }
 
     /** 从 H3 的 ICON 属性取文件夹图标 */
@@ -5354,17 +5349,117 @@ body.is-readonly .section-add { display: none !important; }
     });
   }
 
+  /* ============================================================
+     反向导出：数据 → Netscape 书签 HTML
+     与 parse() 互为逆操作：分类树还原为嵌套文件夹，标签写入 TAGS，
+     产出的文件可以导入 Chrome / Edge / Firefox，也能再次被本工具导入。
+     ============================================================ */
+
+  function escapeText(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/[\r\n\t]+/g, ' ');
+  }
+
+  function toSec(ms, fallback) {
+    const n = Math.floor(Number(ms) / 1000);
+    return n > 0 ? n : fallback;
+  }
+
+  /**
+   * 把当前数据渲染成 Netscape Bookmark File
+   * @param {{categories: Array, sites: Array}} data
+   * @returns {string} 书签 HTML 文本
+   */
+  function toHtml(data) {
+    const cats = (data && data.categories) || [];
+    const allSites = (data && data.sites) || [];
+    const catById = new Map();
+    cats.forEach((c) => catById.set(c.id, c));
+
+    const byOrder = (a, b) => (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0);
+
+    // 分类按 parentId 分组；父级丢失或成环时降级为一级，保证不丢数据
+    const childrenOf = new Map();
+    cats.forEach((c) => {
+      const pid = c.parentId && c.parentId !== c.id && catById.has(c.parentId) ? c.parentId : '';
+      if (!childrenOf.has(pid)) childrenOf.set(pid, []);
+      childrenOf.get(pid).push(c);
+    });
+    childrenOf.forEach((list) => list.sort(byOrder));
+
+    // 站点按 categoryId 分组；归属分类不存在时落到根层（与「未分类」一致）
+    const sitesOf = new Map();
+    allSites.forEach((s) => {
+      const cid = s.categoryId && catById.has(s.categoryId) ? s.categoryId : '';
+      if (!sitesOf.has(cid)) sitesOf.set(cid, []);
+      sitesOf.get(cid).push(s);
+    });
+    sitesOf.forEach((list) => list.sort(byOrder));
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const lines = [];
+    lines.push('<!DOCTYPE NETSCAPE-Bookmark-file-1>');
+    lines.push('<!-- This is an automatically generated file. Generated by work-nav. -->');
+    lines.push('<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">');
+    lines.push('<TITLE>Bookmarks</TITLE>');
+    lines.push('<H1>Bookmarks</H1>');
+    lines.push('<DL><p>');
+
+    const emitted = new Set();
+
+    function emitSite(site, depth) {
+      const pad = '    '.repeat(depth);
+      let attrs = ' HREF="' + escapeText(site.url) + '"';
+      attrs += ' ADD_DATE="' + toSec(site.createdAt, nowSec) + '"';
+      if (Array.isArray(site.tags) && site.tags.length) {
+        attrs += ' TAGS="' + escapeText(site.tags.join(',')) + '"';
+      }
+      lines.push(pad + '<DT><A' + attrs + '>' + escapeText(site.name || site.url) + '</A>');
+    }
+
+    function emitCategory(cat, depth) {
+      if (emitted.has(cat.id) || depth > MAX_DEPTH) return;
+      emitted.add(cat.id);
+      const pad = '    '.repeat(depth);
+      const addDate = toSec(cat.createdAt, nowSec);
+      lines.push(
+        pad + '<DT><H3 ADD_DATE="' + addDate + '" LAST_MODIFIED="' + nowSec + '">' + escapeText(cat.name) + '</H3>'
+      );
+      lines.push(pad + '<DL><p>');
+      (sitesOf.get(cat.id) || []).forEach((s) => emitSite(s, depth + 1));
+      (childrenOf.get(cat.id) || []).forEach((child) => emitCategory(child, depth + 1));
+      lines.push(pad + '</DL><p>');
+    }
+
+    // 根层：未分类站点 + 一级分类（书签栏根容器不计层，重新导入时层级一致）
+    (sitesOf.get('') || []).forEach((s) => emitSite(s, 1));
+    (childrenOf.get('') || []).forEach((c) => emitCategory(c, 1));
+
+    // 兜底：父子关系成环等异常数据没有从根层到达时，降级挂到根层，避免静默丢分类
+    cats.forEach((c) => {
+      if (!emitted.has(c.id)) emitCategory(c, 1);
+    });
+
+    lines.push('</DL><p>');
+    lines.push('');
+    return lines.join('\n');
+  }
+
   global.Bookmark = {
     MAX_DEPTH,
     SEP,
     parse,
+    toHtml,
     filterSelection,
     isRootName,
     pathKey,
   };
 })(window);
-</script>
-<script>
+
 /* ===== render.js ===== */
 /* ============================================================
    render.js — 视图渲染
@@ -5435,11 +5530,12 @@ body.is-readonly .section-add { display: none !important; }
 
     if (!allowFetch) return list;
 
-    // 2. 站点自身 favicon.ico（原生同源尝试，跨域下多数失败会走 onerror）
+    // 2. 站点自身 favicon.ico → 3. DuckDuckGo 图标服务 → 4. Google 图标服务
+    //    （按可达性排序：Google 服务在部分网络环境不可达，放到最后兜底）
     try {
       const u = new URL(site.url);
       list.push(u.origin + '/favicon.ico');
-      // 3. Google 图标服务作为最后手段
+      list.push('https://icons.duckduckgo.com/ip3/' + encodeURIComponent(u.hostname) + '.ico');
       list.push('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(u.hostname));
     } catch (e) {
       /* ignore */
@@ -6309,8 +6405,7 @@ body.is-readonly .section-add { display: none !important; }
     setSegActive,
   };
 })(window);
-</script>
-<script>
+
 /* ===== app.js ===== */
 /* ============================================================
    app.js — 应用入口：事件绑定与流程编排
@@ -7366,7 +7461,7 @@ body.is-readonly .section-add { display: none !important; }
         parentName: s.parentName,
         icon: s.icon,
         description: '',
-        tags: [],
+        tags: Array.isArray(s.tags) ? s.tags : [],
         source: 'bookmark',
         createdAt: s.addDate || Date.now(),
       })),
@@ -7649,6 +7744,21 @@ body.is-readonly .section-add { display: none !important; }
       toast('备份已导出', 'success');
     });
 
+    // 数据：导出为浏览器书签 HTML（与 parse 互逆，可往返导入）
+    bind('#btnExportBookmarks', 'click', () => {
+      const data = {
+        categories: global.Store.getCategories(),
+        sites: global.Store.getSites(),
+      };
+      const html = global.Bookmark.toHtml(data);
+      U.download('work-nav-bookmarks-' + U.stampCompact() + '.html', html, 'text/html;charset=utf-8');
+      if (data.sites.length) {
+        toast('已导出 ' + data.sites.length + ' 个站点，可导入浏览器或其它书签工具', 'success', { duration: 4500 });
+      } else {
+        toast('当前没有站点，已导出空书签文件', 'info');
+      }
+    });
+
     // 数据：导入 JSON
     bind('#btnImportJson', 'click', () => $('#jsonInput').click());
 
@@ -7695,8 +7805,6 @@ body.is-readonly .section-add { display: none !important; }
       }
       const ok = await confirm('回滚数据', '将恢复到上一次修改前的状态，当前改动会丢失。', '确认回滚');
       if (!ok) return;
-      const parsed = global.Storage.load.snapshotParse ? global.Storage.load.snapshotParse() : null;
-      void parsed;
       const norm = global.Storage.normalize(snap);
       global.Store.replaceAll(norm.data, 'data:rollback');
       global.Storage.clearSnapshot();
@@ -8095,6 +8203,27 @@ body.is-readonly .section-add { display: none !important; }
         '这是一份只读快照' +
         (d ? '，数据截至 ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '') +
         '。如需编辑，请使用正式版本。';
+    }
+  }
+
+  /* ============================================================
+     离线缓存（Service Worker）
+     仅在「正式部署的 http(s) 页面」注册；file://、便携版单文件、
+     只读快照都不注册（快照里已剥离 manifest 链接，作为判据之一）。
+     ============================================================ */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in global.navigator)) return;
+    const proto = global.location.protocol;
+    if (proto !== 'http:' && proto !== 'https:') return;
+    if (global.Store.isReadOnly() || global.__NAV_SNAPSHOT__) return;
+    if (!document.querySelector('link[rel="manifest"]')) return;
+    try {
+      global.navigator.serviceWorker.register('sw.js').catch((err) => {
+        // 注册失败不影响在线使用，只降级为「无离线缓存」
+        console.warn('[worknav] Service Worker 注册失败', err);
+      });
+    } catch (e) {
+      console.warn('[worknav] Service Worker 不可用', e);
     }
   }
 
@@ -8771,6 +8900,9 @@ body.is-readonly .section-add { display: none !important; }
         }
       }, 400);
     }
+
+    // 9. 离线缓存（http/https 正式部署时生效，静默失败）
+    registerServiceWorker();
   }
 
   if (document.readyState === 'loading') {

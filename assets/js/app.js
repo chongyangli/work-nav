@@ -1052,7 +1052,7 @@
         parentName: s.parentName,
         icon: s.icon,
         description: '',
-        tags: [],
+        tags: Array.isArray(s.tags) ? s.tags : [],
         source: 'bookmark',
         createdAt: s.addDate || Date.now(),
       })),
@@ -1335,6 +1335,21 @@
       toast('备份已导出', 'success');
     });
 
+    // 数据：导出为浏览器书签 HTML（与 parse 互逆，可往返导入）
+    bind('#btnExportBookmarks', 'click', () => {
+      const data = {
+        categories: global.Store.getCategories(),
+        sites: global.Store.getSites(),
+      };
+      const html = global.Bookmark.toHtml(data);
+      U.download('work-nav-bookmarks-' + U.stampCompact() + '.html', html, 'text/html;charset=utf-8');
+      if (data.sites.length) {
+        toast('已导出 ' + data.sites.length + ' 个站点，可导入浏览器或其它书签工具', 'success', { duration: 4500 });
+      } else {
+        toast('当前没有站点，已导出空书签文件', 'info');
+      }
+    });
+
     // 数据：导入 JSON
     bind('#btnImportJson', 'click', () => $('#jsonInput').click());
 
@@ -1381,8 +1396,6 @@
       }
       const ok = await confirm('回滚数据', '将恢复到上一次修改前的状态，当前改动会丢失。', '确认回滚');
       if (!ok) return;
-      const parsed = global.Storage.load.snapshotParse ? global.Storage.load.snapshotParse() : null;
-      void parsed;
       const norm = global.Storage.normalize(snap);
       global.Store.replaceAll(norm.data, 'data:rollback');
       global.Storage.clearSnapshot();
@@ -1781,6 +1794,27 @@
         '这是一份只读快照' +
         (d ? '，数据截至 ' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '') +
         '。如需编辑，请使用正式版本。';
+    }
+  }
+
+  /* ============================================================
+     离线缓存（Service Worker）
+     仅在「正式部署的 http(s) 页面」注册；file://、便携版单文件、
+     只读快照都不注册（快照里已剥离 manifest 链接，作为判据之一）。
+     ============================================================ */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in global.navigator)) return;
+    const proto = global.location.protocol;
+    if (proto !== 'http:' && proto !== 'https:') return;
+    if (global.Store.isReadOnly() || global.__NAV_SNAPSHOT__) return;
+    if (!document.querySelector('link[rel="manifest"]')) return;
+    try {
+      global.navigator.serviceWorker.register('sw.js').catch((err) => {
+        // 注册失败不影响在线使用，只降级为「无离线缓存」
+        console.warn('[worknav] Service Worker 注册失败', err);
+      });
+    } catch (e) {
+      console.warn('[worknav] Service Worker 不可用', e);
     }
   }
 
@@ -2457,6 +2491,9 @@
         }
       }, 400);
     }
+
+    // 9. 离线缓存（http/https 正式部署时生效，静默失败）
+    registerServiceWorker();
   }
 
   if (document.readyState === 'loading') {

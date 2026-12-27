@@ -67,11 +67,12 @@
 
     if (!allowFetch) return list;
 
-    // 2. 站点自身 favicon.ico（原生同源尝试，跨域下多数失败会走 onerror）
+    // 2. 站点自身 favicon.ico → 3. DuckDuckGo 图标服务 → 4. Google 图标服务
+    //    （按可达性排序：Google 服务在部分网络环境不可达，放到最后兜底）
     try {
       const u = new URL(site.url);
       list.push(u.origin + '/favicon.ico');
-      // 3. Google 图标服务作为最后手段
+      list.push('https://icons.duckduckgo.com/ip3/' + encodeURIComponent(u.hostname) + '.ico');
       list.push('https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(u.hostname));
     } catch (e) {
       /* ignore */

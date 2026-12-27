@@ -1,6 +1,6 @@
 # 工作导航 · Work Nav
 
-**v1.3** · 纯本地的个人工作网址导航页。无需安装任何环境，无任何网络请求，数据 100% 存在你自己的电脑上。
+**v1.4** · 纯本地的个人工作网址导航页。无需安装任何环境，无任何网络请求，数据 100% 存在你自己的电脑上。
 
 原生 HTML/CSS/JS，**无构建、无依赖、无 CDN、无后端**。下载下来双击就能用。
 
@@ -29,6 +29,7 @@ python3 -m http.server 8899
 | --- | --- |
 | 添加站点 | 右上角「添加站点」，或在分类标题旁点「＋ 添加」；弹窗顶部还有「从浏览器书签导入」（批量）和「从收藏夹挑一个」（单条回填，只归入已存在分类、不新建） |
 | 收藏夹导入 | 设置 → 数据，或空页面引导，或添加站点弹窗顶部；支持 Chrome / Edge / Firefox / 360 导出的书签 HTML。**按书签目录层级原样生成多级分类，预览时可逐个站点勾选** |
+| 导出为浏览器书签 | 设置 → 数据 → 导出书签 HTML：生成标准 Netscape 书签文件，分类树还原为嵌套文件夹、标签写入 `TAGS`，可直接导回浏览器，也可再次导入本工具（往返一致） |
 | 更换背景 | 设置 → 背景；预设壁纸 / 渐变 / 纯色 / 本地上传 / 图片链接，支持自动轮播 |
 | 搜索 | 顶栏搜索框，支持拼音首字母（输入 `tx` 命中「腾讯文档」）；`↑`/`↓` 选结果、回车打开 |
 | 站点操作 | 单击打开、右键菜单（编辑/置顶/复制链接/删除）、`Ctrl+点击` 强制新标签页 |
@@ -43,7 +44,8 @@ python3 -m http.server 8899
 ## 分享与部署
 
 - **导出只读快照**：把当前数据烤进一个独立 HTML 文件，发给同事即可查看，不需要任何环境，对方也改不了你的数据。导出时会把 CSS/JS 一并内联，单文件可直接双击打开。
-- **加到桌面**：项目带 `manifest.webmanifest`，Chrome / Edge / Safari 可「添加到主屏幕」当轻应用使用。注意未注册 Service Worker，因此不算完整离线 PWA。
+- **离线可用（PWA）**：正式部署在 `http(s)` 下时自动注册 Service Worker，预缓存页面外壳与全部静态资源，**断网也能打开并正常搜索、跳转**；联网时页面走「网络优先」拿到最新版本，静态资源走「缓存优先 + 后台刷新」。`file://` 双击打开、便携版单文件、只读快照都不会注册 SW（不满足条件时静默跳过）。
+- **加到桌面**：项目带 `manifest.webmanifest` + `sw.js`，Chrome / Edge / Safari 可「添加到主屏幕」当轻应用使用，离线也能启动。
 
 ## 快捷键
 
@@ -58,6 +60,7 @@ python3 -m http.server 8899
 ## 数据与隐私
 
 - **所有数据只存在本机**：站点数据在浏览器 localStorage，背景图片在 IndexedDB。全站没有埋点、没有远程接口。
+- **离线缓存不涉及数据外发**：Service Worker 只缓存本站自己的 HTML / CSS / JS / 图标文件，不上传任何数据，也不缓存跨域请求。
 - 「联网抓取站点图标」默认**关闭**，开启前请知悉这会向第三方域名发起请求。
 - **务必定期备份**：清理浏览器数据、无痕模式、更换电脑都会导致数据丢失（设置 → 数据 → 导出 JSON）。
 - 本工具**不设密码**，能打开这台电脑的人都能看到全部内容，请勿存放账号密码类信息。
@@ -73,11 +76,14 @@ python3 -m http.server 8899
 
 Safari 导出的 plist 格式暂不支持。
 
+> 判重规则：导入时按「协议无关、去 `www`、去尾斜杠、剥离 `utm_*` / `spm` / `from` 追踪参数」后的地址判重，**其余查询串完整保留**——`?viewPanel=`、`?jql=`、`?app=` 这类靠参数区分页面的内部系统不会被误判为重复。
+
 ## 目录结构
 
 ```
 work-nav/
 ├── index.html                 # 唯一入口
+├── sw.js                      # Service Worker：离线缓存（仅 http/https 注册）
 ├── manifest.webmanifest       # 「添加到桌面」用的 Web App Manifest
 ├── assets/
 │   ├── favicon.svg
@@ -86,15 +92,17 @@ work-nav/
 │       ├── utils.js           # 工具函数（URL 规范化、去重键、防抖…）
 │       ├── storage.js         # localStorage + IndexedDB 封装、数据迁移
 │       ├── store.js           # 状态管理（单一数据源 + 订阅刷新）
-│       ├── bookmark.js        # Netscape 书签 HTML 解析
+│       ├── bookmark.js        # Netscape 书签 HTML 解析 + 反向导出（parse / toHtml）
 │       ├── pinyin.js          # 拼音首字母搜索
 │       ├── background.js      # 背景系统（压缩、主色提取、轮播）
 │       ├── render.js          # 视图渲染
 │       └── app.js             # 入口与事件编排
 ├── portable/
 │   └── 工作导航-便携版.html    # 单文件版：CSS/JS 全内联，拷走就能用
+├── scripts/
+│   └── build-portable.js      # 重新打包便携版（node scripts/build-portable.js）
 └── docs/
-    └── 开发文档.md            # 架构、数据结构、设计取舍、踩坑记录
+    └── 开发文档.md             # 架构、数据结构、设计取舍、踩坑记录
 ```
 
 无构建、无依赖、无 CDN。修改代码刷新即生效。
@@ -108,7 +116,15 @@ git clone git@github.com:chongyangli/work-nav.git   # 推荐，SSH
 git clone https://github.com/chongyangli/work-nav.git
 ```
 
-本地起个静态服务就能跑（如 `python -m http.server 8080`）；直接双击 `index.html` 也能用，只是 `manifest.webmanifest` 在 `file://` 下不生效。
+本地起个静态服务就能跑（如 `python -m http.server 8080`）；直接双击 `index.html` 也能用，只是 `manifest.webmanifest` 与 Service Worker 在 `file://` 下不生效。
+
+改动 `assets/` 或 `index.html` 后，重新打包便携版（零依赖，只需 Node）：
+
+```bash
+node scripts/build-portable.js   # 产物：portable/工作导航-便携版.html
+```
+
+> 若修改了预缓存清单，记得同步提升 `sw.js` 顶部的 `VERSION`，否则老访客的离线缓存不会刷新。
 
 仓库统一使用 LF 行尾（见 `.gitattributes`），提交前无需手动处理。
 
@@ -116,6 +132,7 @@ git clone https://github.com/chongyangli/work-nav.git
 
 | 版本 | 主要变化 |
 | --- | --- |
+| **v1.4** | 新增「导出为浏览器书签 HTML」（标准 Netscape 格式，分类树还原为文件夹、标签写入 `TAGS`，可与浏览器双向往返）；新增 `sw.js` 离线缓存（正式部署下断网可用）；修复书签导入按「裸路径」判重会误吞同路径不同查询串的站点；图标抓取兜底改为「站点自身 → DuckDuckGo → Google」；补全 `LICENSE`、`.gitattributes`、`.gitignore` 与便携版打包脚本 |
 | **v1.3** | 添加站点时可「从收藏夹挑一个」：从书签文件里挑单条回填表单，只归入已存在的分类、不新建分类；归属分类下拉支持全部层级；修复设置抽屉里的访问统计弹窗被压在底层 |
 | **v1.2** | 分类支持任意层级（最多 6 层）；书签导入按目录层级还原、可逐站点勾选；桌面端侧边栏可折叠，折叠后内容区多一列；修复宽屏下移动端按钮误显示且点击无反应 |
 | v1.1 | 拖拽排序、标签筛选、多选批量操作、回收站、只读快照导出、背景轮播、访问统计 |
